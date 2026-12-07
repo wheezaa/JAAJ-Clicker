@@ -1,8 +1,7 @@
 #pragma once
-#include <windows.h>
-
 #include "core/Combat.h"
 #include "core/GameLinkChannel.h"
+#include "platform/Platform.h"
 
 struct GameView {
     bool       inGame         = false;
@@ -13,10 +12,10 @@ struct GameView {
     CombatView combat;
 };
 
-HWND GetMinecraftWindow();
+platform::GameWindow GetMinecraftWindow();
 
-GameView ObserveGame(HWND minecraft);
+GameView ObserveGame(const platform::GameWindow& minecraft);
 
-bool IsInGame(HWND minecraft);
+bool IsInGame(const platform::GameWindow& minecraft);
 
 bool IsMinecraftMenuOpen();

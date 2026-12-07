@@ -1,52 +1,52 @@
 #include "config/Config.h"
 
-#include <windows.h>
-
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <cwchar>
-#include <iterator>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
+#include "config/Ini.h"
 #include "core/Items.h"
 #include "core/Profiles.h"
 #include "core/State.h"
+#include "platform/Platform.h"
 
 namespace {
+    using config::Ini;
+
     struct Place {
-        std::wstring left;
-        std::wstring right;
-        std::wstring leftPrefix;
-        std::wstring rightPrefix;
+        std::string left;
+        std::string right;
+        std::string leftPrefix;
+        std::string rightPrefix;
     };
 
-    const Place kBasePlace{L"Left", L"Right", L"", L""};
+    const Place kBasePlace{"Left", "Right", "", ""};
 
-    std::wstring IniPath() {
-        wchar_t path[MAX_PATH] = {};
-        GetModuleFileNameW(nullptr, path, MAX_PATH);
-        std::wstring p = path;
-        p = p.substr(0, p.find_last_of(L"\\/") + 1);
-        return p + L"config.ini";
-    }
-
-    std::wstring ProfileSection(int index) {
-        return L"Profile" + std::to_wstring(index + 1);
+    std::string ProfileSection(int index) {
+        return "Profile" + std::to_string(index + 1);
     }
 
     Place ProfilePlace(int index) {
-        const std::wstring section = ProfileSection(index);
-        return {section, section, L"Left", L"Right"};
+        const std::string section = ProfileSection(index);
+        return {section, section, "Left", "Right"};
     }
 
-    int ReadInt(const std::wstring& ini, const std::wstring& section, const std::wstring& key, int def, int lo, int hi) {
-        const int v = static_cast<int>(GetPrivateProfileIntW(section.c_str(), key.c_str(), def, ini.c_str()));
-        return std::clamp(v, lo, hi);
+    std::string ReadText(const Ini& ini, const std::string& section, const std::string& key) {
+        return ini.Get(section, key).value_or("");
     }
 
-    uint8_t ReadMask(const std::wstring& ini, const std::wstring& section, const std::wstring& key, uint8_t def, int limit) {
+    int ReadInt(const Ini& ini, const std::string& section, const std::string& key, int def, int lo, int hi) {
+        const std::string text  = ReadText(ini, section, key);
+        char*             end   = nullptr;
+        const long        value = std::strtol(text.c_str(), &end, 10);
+        if (end == text.c_str()) return std::clamp(def, lo, hi);
+        return static_cast<int>(std::clamp<long>(value, lo, hi));
+    }
+
+    uint8_t ReadMask(const Ini& ini, const std::string& section, const std::string& key, uint8_t def, int limit) {
         return static_cast<uint8_t>(ReadInt(ini, section, key, def, 0, 0xFF) & limit);
     }
 
@@ -54,107 +54,87 @@ namespace {
         if (hi < lo) std::swap(lo, hi);
     }
 
-    bool ReadBool(const std::wstring& ini, const std::wstring& section, const std::wstring& key, bool def) {
+    bool ReadBool(const Ini& ini, const std::string& section, const std::string& key, bool def) {
         return ReadInt(ini, section, key, def, 0, 1) != 0;
     }
 
-    void WriteText(const std::wstring& ini, const std::wstring& section, const std::wstring& key, const std::wstring& value) {
-        WritePrivateProfileStringW(section.c_str(), key.c_str(), value.c_str(), ini.c_str());
+    void WriteText(Ini& ini, const std::string& section, const std::string& key, std::string value) {
+        ini.Set(section, key, std::move(value));
     }
 
-    void WriteInt(const std::wstring& ini, const std::wstring& section, const std::wstring& key, int value) {
-        WriteText(ini, section, key, std::to_wstring(value));
+    void WriteInt(Ini& ini, const std::string& section, const std::string& key, int value) {
+        WriteText(ini, section, key, std::to_string(value));
     }
 
-    std::wstring ReadText(const std::wstring& ini, const std::wstring& section, const std::wstring& key) {
-        wchar_t text[128] = {};
-        GetPrivateProfileStringW(section.c_str(), key.c_str(), L"", text, static_cast<DWORD>(std::size(text)), ini.c_str());
-        return text;
-    }
-
-    float ReadFloat(const std::wstring& ini, const std::wstring& section, const std::wstring& key, float def, float lo, float hi) {
-        const std::wstring text  = ReadText(ini, section, key);
-        wchar_t*           end   = nullptr;
-        const float        value = std::wcstof(text.c_str(), &end);
+    float ReadFloat(const Ini& ini, const std::string& section, const std::string& key, float def, float lo, float hi) {
+        const std::string text  = ReadText(ini, section, key);
+        char*             end   = nullptr;
+        const float       value = std::strtof(text.c_str(), &end);
         if (end == text.c_str() || !std::isfinite(value)) return def;
         return limits::Snap(value, lo, hi);
     }
 
-    void WriteFloat(const std::wstring& ini, const std::wstring& section, const std::wstring& key, float value) {
-        wchar_t text[32];
-        std::swprintf(text, std::size(text), L"%.1f", static_cast<double>(value));
+    void WriteFloat(Ini& ini, const std::string& section, const std::string& key, float value) {
+        char text[32];
+        std::snprintf(text, sizeof(text), "%.1f", static_cast<double>(value));
         WriteText(ini, section, key, text);
     }
 
-    void DeleteKey(const std::wstring& ini, const wchar_t* section, const wchar_t* key) {
-        WritePrivateProfileStringW(section, key, nullptr, ini.c_str());
+    std::string Printable(const std::string& text) {
+        std::string clean;
+        for (char c : text) clean += static_cast<unsigned char>(c) < 0x80 ? c : '?';
+        return clean;
     }
 
-    void DeleteSection(const std::wstring& ini, const std::wstring& section) {
-        WritePrivateProfileStringW(section.c_str(), nullptr, nullptr, ini.c_str());
-    }
-
-    std::wstring Widen(const std::string& text) {
-        std::wstring wide;
-        for (char c : text) wide += static_cast<wchar_t>(static_cast<unsigned char>(c));
-        return wide;
-    }
-
-    std::string Narrow(const std::wstring& text) {
-        std::string narrow;
-        for (wchar_t c : text) narrow += c < 0x80 ? static_cast<char>(c) : '?';
-        return narrow;
-    }
-
-    Settings ReadClicks(const std::wstring& ini, const Place& at, const Settings& d) {
+    Settings ReadClicks(const Ini& ini, const Place& at, const Settings& d) {
         using namespace limits;
-        const std::wstring& L  = at.left;
-        const std::wstring& R  = at.right;
-        const std::wstring& lp = at.leftPrefix;
-        const std::wstring& rp = at.rightPrefix;
+        const std::string& L  = at.left;
+        const std::string& R  = at.right;
+        const std::string& lp = at.leftPrefix;
+        const std::string& rp = at.rightPrefix;
         const int leftMaskLimit  = items::MaskLimit(items::kLeftCategories);
         const int rightMaskLimit = items::MaskLimit(items::kRightCategories);
 
         Settings s            = d;
-        s.leftEnabled         = ReadBool(ini, L, lp + L"Enabled", d.leftEnabled);
-        s.leftMinCps          = ReadFloat(ini, L, lp + L"MinCps", d.leftMinCps, kMinCps, kMaxCps);
-        s.leftMaxCps          = ReadFloat(ini, L, lp + L"MaxCps", d.leftMaxCps, kMinCps, kMaxCps);
-        s.leftSpikes          = ReadBool(ini, L, lp + L"Spikes", d.leftSpikes);
+        s.leftEnabled         = ReadBool(ini, L, lp + "Enabled", d.leftEnabled);
+        s.leftMinCps          = ReadFloat(ini, L, lp + "MinCps", d.leftMinCps, kMinCps, kMaxCps);
+        s.leftMaxCps          = ReadFloat(ini, L, lp + "MaxCps", d.leftMaxCps, kMinCps, kMaxCps);
+        s.leftSpikes          = ReadBool(ini, L, lp + "Spikes", d.leftSpikes);
         s.spikeHeight         = static_cast<SpikeHeight>(
-            ReadInt(ini, L, lp + L"SpikeHeight", static_cast<int>(d.spikeHeight), 0, static_cast<int>(SpikeHeight::Target)));
-        s.spikeMinBoost       = ReadFloat(ini, L, lp + L"SpikeMinBoost", d.spikeMinBoost, kMinBoost, kMaxBoost);
-        s.spikeMaxBoost       = ReadFloat(ini, L, lp + L"SpikeMaxBoost", d.spikeMaxBoost, kMinBoost, kMaxBoost);
-        s.spikeMinTarget      = ReadFloat(ini, L, lp + L"SpikeMinTarget", d.spikeMinTarget, kMinCps, kMaxCps);
-        s.spikeMaxTarget      = ReadFloat(ini, L, lp + L"SpikeMaxTarget", d.spikeMaxTarget, kMinCps, kMaxCps);
-        s.spikeMinDuration    = ReadFloat(ini, L, lp + L"SpikeMinDuration", d.spikeMinDuration, kMinDuration, kMaxDuration);
-        s.spikeMaxDuration    = ReadFloat(ini, L, lp + L"SpikeMaxDuration", d.spikeMaxDuration, kMinDuration, kMaxDuration);
-        s.spikeRamp           = ReadFloat(ini, L, lp + L"SpikeRamp", d.spikeRamp, kMinRamp, kMaxRamp);
-        s.spikeMinEvery       = ReadFloat(ini, L, lp + L"SpikeMinEvery", d.spikeMinEvery, kMinEvery, kMaxEvery);
-        s.spikeMaxEvery       = ReadFloat(ini, L, lp + L"SpikeMaxEvery", d.spikeMaxEvery, kMinEvery, kMaxEvery);
-        s.spikeCooldown       = ReadFloat(ini, L, lp + L"SpikeCooldown", d.spikeCooldown, kMinCooldown, kMaxCooldown);
-        s.spikeRandom         = ReadBool(ini, L, lp + L"SpikeRandom", d.spikeRandom);
-        s.spikesOnPlayers     = ReadBool(ini, L, lp + L"SpikesOnPlayers", d.spikesOnPlayers);
-        s.spikeOpener         = ReadBool(ini, L, lp + L"SpikeOpener", d.spikeOpener);
-        s.spikeHitSync        = ReadBool(ini, L, lp + L"SpikeHitSync", d.spikeHitSync);
-        s.spikeCounter        = ReadBool(ini, L, lp + L"SpikeCounter", d.spikeCounter);
-        s.spikeSyncOffset     = ReadFloat(ini, L, lp + L"SpikeSyncOffset", d.spikeSyncOffset, kMinSyncOffset, kMaxSyncOffset);
-        s.jitter              = ReadBool(ini, L, lp + L"Jitter", d.jitter);
-        s.jitterStrength      = ReadFloat(ini, L, lp + L"JitterStrength", d.jitterStrength, kMinJitter, kMaxJitter);
-        s.inventory           = ReadBool(ini, L, lp + L"Inventory", d.inventory);
-        s.inventoryMinCps     = ReadFloat(ini, L, lp + L"InventoryMinCps", d.inventoryMinCps, kMinCps, kMaxCps);
-        s.inventoryMaxCps     = ReadFloat(ini, L, lp + L"InventoryMaxCps", d.inventoryMaxCps, kMinCps, kMaxCps);
-        s.allowBreakingBlocks = ReadBool(ini, L, lp + L"AllowBreakingBlocks", d.allowBreakingBlocks);
-        s.leftItemMask        = ReadMask(ini, L, lp + L"ItemMask", d.leftItemMask, leftMaskLimit);
+            ReadInt(ini, L, lp + "SpikeHeight", static_cast<int>(d.spikeHeight), 0, static_cast<int>(SpikeHeight::Target)));
+        s.spikeMinBoost       = ReadFloat(ini, L, lp + "SpikeMinBoost", d.spikeMinBoost, kMinBoost, kMaxBoost);
+        s.spikeMaxBoost       = ReadFloat(ini, L, lp + "SpikeMaxBoost", d.spikeMaxBoost, kMinBoost, kMaxBoost);
+        s.spikeMinTarget      = ReadFloat(ini, L, lp + "SpikeMinTarget", d.spikeMinTarget, kMinCps, kMaxCps);
+        s.spikeMaxTarget      = ReadFloat(ini, L, lp + "SpikeMaxTarget", d.spikeMaxTarget, kMinCps, kMaxCps);
+        s.spikeMinDuration    = ReadFloat(ini, L, lp + "SpikeMinDuration", d.spikeMinDuration, kMinDuration, kMaxDuration);
+        s.spikeMaxDuration    = ReadFloat(ini, L, lp + "SpikeMaxDuration", d.spikeMaxDuration, kMinDuration, kMaxDuration);
+        s.spikeRamp           = ReadFloat(ini, L, lp + "SpikeRamp", d.spikeRamp, kMinRamp, kMaxRamp);
+        s.spikeMinEvery       = ReadFloat(ini, L, lp + "SpikeMinEvery", d.spikeMinEvery, kMinEvery, kMaxEvery);
+        s.spikeMaxEvery       = ReadFloat(ini, L, lp + "SpikeMaxEvery", d.spikeMaxEvery, kMinEvery, kMaxEvery);
+        s.spikeCooldown       = ReadFloat(ini, L, lp + "SpikeCooldown", d.spikeCooldown, kMinCooldown, kMaxCooldown);
+        s.spikeRandom         = ReadBool(ini, L, lp + "SpikeRandom", d.spikeRandom);
+        s.spikesOnPlayers     = ReadBool(ini, L, lp + "SpikesOnPlayers", d.spikesOnPlayers);
+        s.spikeOpener         = ReadBool(ini, L, lp + "SpikeOpener", d.spikeOpener);
+        s.spikeHitSync        = ReadBool(ini, L, lp + "SpikeHitSync", d.spikeHitSync);
+        s.spikeCounter        = ReadBool(ini, L, lp + "SpikeCounter", d.spikeCounter);
+        s.spikeSyncOffset     = ReadFloat(ini, L, lp + "SpikeSyncOffset", d.spikeSyncOffset, kMinSyncOffset, kMaxSyncOffset);
+        s.jitter              = ReadBool(ini, L, lp + "Jitter", d.jitter);
+        s.jitterStrength      = ReadFloat(ini, L, lp + "JitterStrength", d.jitterStrength, kMinJitter, kMaxJitter);
+        s.inventory           = ReadBool(ini, L, lp + "Inventory", d.inventory);
+        s.inventoryMinCps     = ReadFloat(ini, L, lp + "InventoryMinCps", d.inventoryMinCps, kMinCps, kMaxCps);
+        s.inventoryMaxCps     = ReadFloat(ini, L, lp + "InventoryMaxCps", d.inventoryMaxCps, kMinCps, kMaxCps);
+        s.allowBreakingBlocks = ReadBool(ini, L, lp + "AllowBreakingBlocks", d.allowBreakingBlocks);
+        s.leftItemMask        = ReadMask(ini, L, lp + "ItemMask", d.leftItemMask, leftMaskLimit);
 
-        s.rightEnabled        = ReadBool(ini, R, rp + L"Enabled", d.rightEnabled);
-        s.rightMinCps         = ReadFloat(ini, R, rp + L"MinCps", d.rightMinCps, kMinCps, kMaxCps);
-        s.rightMaxCps         = ReadFloat(ini, R, rp + L"MaxCps", d.rightMaxCps, kMinCps, kMaxCps);
-        s.rodMinCps           = ReadFloat(ini, R, rp + L"RodMinCps", d.rodMinCps, kMinCps, kMaxCps);
-        s.rodMaxCps           = ReadFloat(ini, R, rp + L"RodMaxCps", d.rodMaxCps, kMinCps, kMaxCps);
-        s.rightItemMask       = ReadMask(ini, R, rp + L"ItemMask", d.rightItemMask, rightMaskLimit);
+        s.rightEnabled        = ReadBool(ini, R, rp + "Enabled", d.rightEnabled);
+        s.rightMinCps         = ReadFloat(ini, R, rp + "MinCps", d.rightMinCps, kMinCps, kMaxCps);
+        s.rightMaxCps         = ReadFloat(ini, R, rp + "MaxCps", d.rightMaxCps, kMinCps, kMaxCps);
+        s.rodMinCps           = ReadFloat(ini, R, rp + "RodMinCps", d.rodMinCps, kMinCps, kMaxCps);
+        s.rodMaxCps           = ReadFloat(ini, R, rp + "RodMaxCps", d.rodMaxCps, kMinCps, kMaxCps);
+        s.rightItemMask       = ReadMask(ini, R, rp + "ItemMask", d.rightItemMask, rightMaskLimit);
 
-        if (!ReadBool(ini, L, lp + L"ItemFilter", true)) s.leftItemMask  = 0;
-        if (!ReadBool(ini, R, rp + L"ItemFilter", true)) s.rightItemMask = 0;
+        if (!ReadBool(ini, L, lp + "ItemFilter", true)) s.leftItemMask  = 0;
+        if (!ReadBool(ini, R, rp + "ItemFilter", true)) s.rightItemMask = 0;
 
         SortRange(s.leftMinCps, s.leftMaxCps);
         SortRange(s.spikeMinBoost, s.spikeMaxBoost);
@@ -167,81 +147,77 @@ namespace {
         return s;
     }
 
-    void WriteClicks(const std::wstring& ini, const Place& at, const Settings& s) {
-        const std::wstring& L  = at.left;
-        const std::wstring& R  = at.right;
-        const std::wstring& lp = at.leftPrefix;
-        const std::wstring& rp = at.rightPrefix;
+    void WriteClicks(Ini& ini, const Place& at, const Settings& s) {
+        const std::string& L  = at.left;
+        const std::string& R  = at.right;
+        const std::string& lp = at.leftPrefix;
+        const std::string& rp = at.rightPrefix;
 
-        WriteInt(ini, L, lp + L"Enabled", s.leftEnabled);
-        WriteFloat(ini, L, lp + L"MinCps", s.leftMinCps);
-        WriteFloat(ini, L, lp + L"MaxCps", s.leftMaxCps);
-        WriteInt(ini, L, lp + L"Spikes", s.leftSpikes);
-        WriteInt(ini, L, lp + L"SpikeHeight", static_cast<int>(s.spikeHeight));
-        WriteFloat(ini, L, lp + L"SpikeMinBoost", s.spikeMinBoost);
-        WriteFloat(ini, L, lp + L"SpikeMaxBoost", s.spikeMaxBoost);
-        WriteFloat(ini, L, lp + L"SpikeMinTarget", s.spikeMinTarget);
-        WriteFloat(ini, L, lp + L"SpikeMaxTarget", s.spikeMaxTarget);
-        WriteFloat(ini, L, lp + L"SpikeMinDuration", s.spikeMinDuration);
-        WriteFloat(ini, L, lp + L"SpikeMaxDuration", s.spikeMaxDuration);
-        WriteFloat(ini, L, lp + L"SpikeRamp", s.spikeRamp);
-        WriteFloat(ini, L, lp + L"SpikeMinEvery", s.spikeMinEvery);
-        WriteFloat(ini, L, lp + L"SpikeMaxEvery", s.spikeMaxEvery);
-        WriteFloat(ini, L, lp + L"SpikeCooldown", s.spikeCooldown);
-        WriteInt(ini, L, lp + L"SpikeRandom", s.spikeRandom);
-        WriteInt(ini, L, lp + L"SpikesOnPlayers", s.spikesOnPlayers);
-        WriteInt(ini, L, lp + L"SpikeOpener", s.spikeOpener);
-        WriteInt(ini, L, lp + L"SpikeHitSync", s.spikeHitSync);
-        WriteInt(ini, L, lp + L"SpikeCounter", s.spikeCounter);
-        WriteFloat(ini, L, lp + L"SpikeSyncOffset", s.spikeSyncOffset);
-        WriteInt(ini, L, lp + L"Jitter", s.jitter);
-        WriteFloat(ini, L, lp + L"JitterStrength", s.jitterStrength);
-        WriteInt(ini, L, lp + L"Inventory", s.inventory);
-        WriteFloat(ini, L, lp + L"InventoryMinCps", s.inventoryMinCps);
-        WriteFloat(ini, L, lp + L"InventoryMaxCps", s.inventoryMaxCps);
-        WriteInt(ini, L, lp + L"AllowBreakingBlocks", s.allowBreakingBlocks);
-        WriteInt(ini, L, lp + L"ItemMask", s.leftItemMask);
+        WriteInt(ini, L, lp + "Enabled", s.leftEnabled);
+        WriteFloat(ini, L, lp + "MinCps", s.leftMinCps);
+        WriteFloat(ini, L, lp + "MaxCps", s.leftMaxCps);
+        WriteInt(ini, L, lp + "Spikes", s.leftSpikes);
+        WriteInt(ini, L, lp + "SpikeHeight", static_cast<int>(s.spikeHeight));
+        WriteFloat(ini, L, lp + "SpikeMinBoost", s.spikeMinBoost);
+        WriteFloat(ini, L, lp + "SpikeMaxBoost", s.spikeMaxBoost);
+        WriteFloat(ini, L, lp + "SpikeMinTarget", s.spikeMinTarget);
+        WriteFloat(ini, L, lp + "SpikeMaxTarget", s.spikeMaxTarget);
+        WriteFloat(ini, L, lp + "SpikeMinDuration", s.spikeMinDuration);
+        WriteFloat(ini, L, lp + "SpikeMaxDuration", s.spikeMaxDuration);
+        WriteFloat(ini, L, lp + "SpikeRamp", s.spikeRamp);
+        WriteFloat(ini, L, lp + "SpikeMinEvery", s.spikeMinEvery);
+        WriteFloat(ini, L, lp + "SpikeMaxEvery", s.spikeMaxEvery);
+        WriteFloat(ini, L, lp + "SpikeCooldown", s.spikeCooldown);
+        WriteInt(ini, L, lp + "SpikeRandom", s.spikeRandom);
+        WriteInt(ini, L, lp + "SpikesOnPlayers", s.spikesOnPlayers);
+        WriteInt(ini, L, lp + "SpikeOpener", s.spikeOpener);
+        WriteInt(ini, L, lp + "SpikeHitSync", s.spikeHitSync);
+        WriteInt(ini, L, lp + "SpikeCounter", s.spikeCounter);
+        WriteFloat(ini, L, lp + "SpikeSyncOffset", s.spikeSyncOffset);
+        WriteInt(ini, L, lp + "Jitter", s.jitter);
+        WriteFloat(ini, L, lp + "JitterStrength", s.jitterStrength);
+        WriteInt(ini, L, lp + "Inventory", s.inventory);
+        WriteFloat(ini, L, lp + "InventoryMinCps", s.inventoryMinCps);
+        WriteFloat(ini, L, lp + "InventoryMaxCps", s.inventoryMaxCps);
+        WriteInt(ini, L, lp + "AllowBreakingBlocks", s.allowBreakingBlocks);
+        WriteInt(ini, L, lp + "ItemMask", s.leftItemMask);
 
-        WriteInt(ini, R, rp + L"Enabled", s.rightEnabled);
-        WriteFloat(ini, R, rp + L"MinCps", s.rightMinCps);
-        WriteFloat(ini, R, rp + L"MaxCps", s.rightMaxCps);
-        WriteFloat(ini, R, rp + L"RodMinCps", s.rodMinCps);
-        WriteFloat(ini, R, rp + L"RodMaxCps", s.rodMaxCps);
-        WriteInt(ini, R, rp + L"ItemMask", s.rightItemMask);
+        WriteInt(ini, R, rp + "Enabled", s.rightEnabled);
+        WriteFloat(ini, R, rp + "MinCps", s.rightMinCps);
+        WriteFloat(ini, R, rp + "MaxCps", s.rightMaxCps);
+        WriteFloat(ini, R, rp + "RodMinCps", s.rodMinCps);
+        WriteFloat(ini, R, rp + "RodMaxCps", s.rodMaxCps);
+        WriteInt(ini, R, rp + "ItemMask", s.rightItemMask);
     }
 
-    void LoadProfiles(const std::wstring& ini) {
+    void LoadProfiles(const Ini& ini) {
         const Settings defaults;
         std::vector<profiles::Profile> list;
         for (int i = 0; i < profiles::kMaxProfiles; ++i) {
-            const std::string name = profiles::CleanName(Narrow(ReadText(ini, ProfileSection(i), L"Name")));
+            const std::string name = profiles::CleanName(Printable(ReadText(ini, ProfileSection(i), "Name")));
             if (name.empty()) break;
             list.push_back({name, ReadClicks(ini, ProfilePlace(i), defaults)});
         }
-        const int active = ReadInt(ini, L"Profiles", L"Active", 0, 0, static_cast<int>(list.size())) - 1;
+        const int active = ReadInt(ini, "Profiles", "Active", 0, 0, static_cast<int>(list.size())) - 1;
         profiles::Replace(std::move(list), active);
     }
 
-    Language SystemLanguage() {
-        return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_FRENCH ? Language::French : Language::English;
+    Language ReadLanguage(const Ini& ini) {
+        const std::string code = ReadText(ini, "Interface", "Language");
+        if (code == "fr") return Language::French;
+        if (code == "en") return Language::English;
+        return platform::PrefersFrench() ? Language::French : Language::English;
     }
 
-    Language ReadLanguage(const std::wstring& ini) {
-        const std::wstring code = ReadText(ini, L"Interface", L"Language");
-        if (code == L"fr") return Language::French;
-        if (code == L"en") return Language::English;
-        return SystemLanguage();
-    }
-
-    void SaveProfiles(const std::wstring& ini) {
+    void SaveProfiles(Ini& ini) {
         int active = profiles::kNone;
         const std::vector<profiles::Profile> list = profiles::Snapshot(active);
 
-        WriteInt(ini, L"Profiles", L"Key", state::profileKey);
-        WriteInt(ini, L"Profiles", L"Active", active + 1);
-        for (int i = 0; i < profiles::kMaxProfiles; ++i) DeleteSection(ini, ProfileSection(i));
+        WriteInt(ini, "Profiles", "Key", state::profileKey);
+        WriteInt(ini, "Profiles", "Active", active + 1);
+        for (int i = 0; i < profiles::kMaxProfiles; ++i) ini.RemoveSection(ProfileSection(i));
         for (int i = 0; i < static_cast<int>(list.size()); ++i) {
-            WriteText(ini, ProfileSection(i), L"Name", Widen(list[i].name));
+            WriteText(ini, ProfileSection(i), "Name", list[i].name);
             WriteClicks(ini, ProfilePlace(i), list[i].settings);
         }
     }
@@ -249,12 +225,12 @@ namespace {
 
 namespace config {
     void Load() {
-        const std::wstring ini = IniPath();
+        const Ini ini(platform::ConfigPath());
         const Settings d;
 
-        state::leftKey    = ReadInt(ini, L"Left", L"Key", 0, 0, 0xFE);
-        state::rightKey   = ReadInt(ini, L"Right", L"Key", 0, 0, 0xFE);
-        state::profileKey = ReadInt(ini, L"Profiles", L"Key", 0, 0, 0xFE);
+        state::leftKey    = ReadInt(ini, "Left", "Key", 0, 0, 0xFE);
+        state::rightKey   = ReadInt(ini, "Right", "Key", 0, 0, 0xFE);
+        state::profileKey = ReadInt(ini, "Profiles", "Key", 0, 0, 0xFE);
         state::language   = ReadLanguage(ini);
 
         state::SetSettings(ReadClicks(ini, kBasePlace, d));
@@ -263,27 +239,28 @@ namespace config {
     }
 
     void Save() {
-        const std::wstring ini = IniPath();
+        Ini ini(platform::ConfigPath());
         const Settings s = state::GetSettings();
 
-        DeleteSection(ini, L"General");
-        DeleteKey(ini, L"Left", L"NoHitDelay");
-        DeleteKey(ini, L"Right", L"Slots");
-        DeleteKey(ini, L"Right", L"SlotMask");
-        DeleteKey(ini, L"Left", L"ItemFilter");
-        DeleteKey(ini, L"Right", L"ItemFilter");
-        DeleteKey(ini, L"Right", L"Spikes");
-        DeleteKey(ini, L"Right", L"SpikeStrength");
-        DeleteKey(ini, L"Left", L"Humanize");
-        DeleteKey(ini, L"Left", L"SpikeStrength");
-        DeleteKey(ini, L"Right", L"Humanize");
-        DeleteKey(ini, L"Left", L"SpikeRate");
+        ini.RemoveSection("General");
+        ini.Remove("Left", "NoHitDelay");
+        ini.Remove("Right", "Slots");
+        ini.Remove("Right", "SlotMask");
+        ini.Remove("Left", "ItemFilter");
+        ini.Remove("Right", "ItemFilter");
+        ini.Remove("Right", "Spikes");
+        ini.Remove("Right", "SpikeStrength");
+        ini.Remove("Left", "Humanize");
+        ini.Remove("Left", "SpikeStrength");
+        ini.Remove("Right", "Humanize");
+        ini.Remove("Left", "SpikeRate");
 
-        WriteInt(ini, L"Left", L"Key", state::leftKey);
-        WriteInt(ini, L"Right", L"Key", state::rightKey);
-        WriteText(ini, L"Interface", L"Language", state::language == Language::French ? L"fr" : L"en");
+        WriteInt(ini, "Left", "Key", state::leftKey);
+        WriteInt(ini, "Right", "Key", state::rightKey);
+        WriteText(ini, "Interface", "Language", state::language == Language::French ? "fr" : "en");
         WriteClicks(ini, kBasePlace, s);
 
         SaveProfiles(ini);
+        ini.Save();
     }
 }

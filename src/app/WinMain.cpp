@@ -6,6 +6,8 @@
 #include <wrl/client.h>
 
 #include <cmath>
+#include <cstdint>
+#include <optional>
 
 #include "imgui.h"
 #include "imgui_impl_dx11.h"
@@ -17,8 +19,10 @@
 #include "core/Handle.h"
 #include "core/Input.h"
 #include "core/State.h"
+#include "platform/Platform.h"
 #include "resource.h"
 #include "ui/Gui.h"
+#include "ui/Logo.h"
 #include "ui/Theme.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM, LPARAM);
@@ -32,13 +36,15 @@ namespace {
 
     using Microsoft::WRL::ComPtr;
 
-    ComPtr<ID3D11Device>           g_device;
-    ComPtr<ID3D11DeviceContext>    g_context;
-    ComPtr<IDXGISwapChain>         g_swapChain;
-    ComPtr<ID3D11RenderTargetView> g_rtv;
-    UINT                           g_resizeW  = 0;
-    UINT                           g_resizeH  = 0;
-    bool                           g_occluded = false;
+    ComPtr<ID3D11Device>             g_device;
+    ComPtr<ID3D11DeviceContext>      g_context;
+    ComPtr<IDXGISwapChain>           g_swapChain;
+    ComPtr<ID3D11RenderTargetView>   g_rtv;
+    ComPtr<ID3D11ShaderResourceView> g_logo;
+    HWND                             g_window   = nullptr;
+    UINT                             g_resizeW  = 0;
+    UINT                             g_resizeH  = 0;
+    bool                             g_occluded = false;
 
     void CreateRenderTarget() {
         ComPtr<ID3D11Texture2D> back;
@@ -75,7 +81,44 @@ namespace {
         return true;
     }
 
+    float LoadLogo() {
+        const std::optional<logo::Image> image = logo::Decode();
+        if (!image) return 1.0f;
+
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width            = static_cast<UINT>(image->width);
+        desc.Height           = static_cast<UINT>(image->height);
+        desc.MipLevels        = 0;
+        desc.ArraySize        = 1;
+        desc.Format           = DXGI_FORMAT_R8G8B8A8_UNORM;
+        desc.SampleDesc.Count = 1;
+        desc.Usage            = D3D11_USAGE_DEFAULT;
+        desc.BindFlags        = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
+        desc.MiscFlags        = D3D11_RESOURCE_MISC_GENERATE_MIPS;
+
+        ComPtr<ID3D11Texture2D> texture;
+        if (FAILED(g_device->CreateTexture2D(&desc, nullptr, texture.GetAddressOf()))) return 1.0f;
+        g_context->UpdateSubresource(texture.Get(), 0, nullptr, image->rgba.data(), static_cast<UINT>(image->width * 4), 0);
+
+        D3D11_SHADER_RESOURCE_VIEW_DESC view{};
+        view.Format              = desc.Format;
+        view.ViewDimension       = D3D11_SRV_DIMENSION_TEXTURE2D;
+        view.Texture2D.MipLevels = static_cast<UINT>(-1);
+        if (FAILED(g_device->CreateShaderResourceView(texture.Get(), &view, g_logo.ReleaseAndGetAddressOf()))) return 1.0f;
+        g_context->GenerateMips(g_logo.Get());
+        return static_cast<float>(image->width) / static_cast<float>(image->height);
+    }
+
+    void RequestClose() {
+        PostMessageW(g_window, WM_CLOSE, 0, 0);
+    }
+
+    void MinimizeWindow() {
+        ShowWindow(g_window, SW_MINIMIZE);
+    }
+
     void CleanupDevice() {
+        g_logo.Reset();
         CleanupRenderTarget();
         g_swapChain.Reset();
         g_context.Reset();
@@ -143,6 +186,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     }
 
     timeBeginPeriod(1);
+    platform::Initialize();
     config::Load();
 
     ImGui_ImplWin32_EnableDpiAwareness();
@@ -164,6 +208,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     const int clientH = static_cast<int>(std::lround(kClientHeight * scale));
     HWND hwnd = CreateWindowExW(0, kWindowClass, kWindowTitle, kWindowStyle, CW_USEDEFAULT, CW_USEDEFAULT,
                                 clientW, clientH, nullptr, nullptr, inst, nullptr);
+    g_window = hwnd;
     StyleFrame(hwnd);
     SetClientSize(hwnd, clientW, clientH);
 
@@ -179,7 +224,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     const theme::Fonts fonts = theme::Apply(scale);
     ImGui_ImplWin32_Init(hwnd);
     ImGui_ImplDX11_Init(g_device.Get(), g_context.Get());
-    gui::Init(hwnd, g_device.Get(), g_context.Get(), scale, fonts);
+    gui::Host host;
+    host.close      = RequestClose;
+    host.minimize   = MinimizeWindow;
+    host.logoAspect = LoadLogo();
+    if (g_logo) host.logo = static_cast<ImTextureID>(reinterpret_cast<uintptr_t>(g_logo.Get()));
+    gui::Init(host, scale, fonts);
 
     if (!input::Start())
         MessageBoxW(hwnd, L"Failed to install the keyboard/mouse hooks.", kWindowTitle, MB_ICONWARNING);
@@ -238,7 +288,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     rightClicker.Stop();
     config::Save();
 
-    gui::Shutdown();
     ImGui_ImplDX11_Shutdown();
     ImGui_ImplWin32_Shutdown();
     ImGui::DestroyContext();

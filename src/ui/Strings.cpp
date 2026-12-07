@@ -22,9 +22,18 @@ namespace {
         .linkUnsupported     = "Client not supported",
         .linkUnsupportedBody = "Use Minecraft 1.7.10 or 1.8.9 with 64-bit Java.",
         .linkFailed          = "Link failed",
+#ifdef _WIN32
         .linkFailedBody      = "The clicker could not connect, often because of an antivirus. It tries again every 10 s. If it keeps failing, restart Minecraft.",
+#else
+        .linkFailedBody      = "The clicker could not connect. It tries again every 10 s. If it keeps failing, restart Minecraft. A launcher that runs the game in a sandbox (Flatpak, Snap) blocks the link.",
+#endif
         .linkOff             = "Link unavailable",
         .linkOffBody         = "The game link could not start. Restart JAAJ Clicker.",
+#if defined(__APPLE__)
+        .inputFailed         = "JAAJ Clicker needs the Accessibility and Input Monitoring permissions. Allow it in System Settings, Privacy & Security, then restart it.",
+#elif !defined(_WIN32)
+        .inputFailed         = "JAAJ Clicker could not read the mouse and the keyboard. It needs an X11 session or XWayland.",
+#endif
 
         .leftClick           = "Left click",
         .rightClick          = "Right click",
@@ -180,9 +189,18 @@ namespace {
         .linkUnsupported     = "Client non supporté",
         .linkUnsupportedBody = "Utilise Minecraft 1.7.10 ou 1.8.9 avec Java 64 bits.",
         .linkFailed          = "Échec du lien",
+#ifdef _WIN32
         .linkFailedBody      = "Le clicker n’a pas pu se connecter, souvent à cause d’un antivirus. Il réessaie toutes les 10 s. Si ça continue, relance Minecraft.",
+#else
+        .linkFailedBody      = "Le clicker n’a pas pu se connecter. Il réessaie toutes les 10 s. Si ça continue, relance Minecraft. Un launcher qui lance le jeu dans un bac à sable (Flatpak, Snap) bloque le lien.",
+#endif
         .linkOff             = "Lien indisponible",
         .linkOffBody         = "Le lien avec le jeu n’a pas pu démarrer. Relance JAAJ Clicker.",
+#if defined(__APPLE__)
+        .inputFailed         = "JAAJ Clicker a besoin des autorisations Accessibilité et Surveillance de l’entrée. Autorise-le dans Réglages Système, Confidentialité et sécurité, puis relance-le.",
+#elif !defined(_WIN32)
+        .inputFailed         = "JAAJ Clicker n’a pas pu lire la souris et le clavier. Il a besoin d’une session X11 ou de XWayland.",
+#endif
 
         .leftClick           = "Clic gauche",
         .rightClick          = "Clic droit",

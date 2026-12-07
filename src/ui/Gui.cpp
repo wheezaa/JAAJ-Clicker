@@ -1,8 +1,6 @@
 #define IMGUI_DEFINE_MATH_OPERATORS
 #include "ui/Gui.h"
 
-#include <windows.h>
-
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -27,15 +25,8 @@
 #include "core/Rhythm.h"
 #include "core/Simulation.h"
 #include "core/State.h"
-#include "resource.h"
 #include "ui/Strings.h"
 #include "ui/Theme.h"
-
-#pragma warning(push, 0)
-#define STB_IMAGE_IMPLEMENTATION
-#define STBI_ONLY_PNG
-#include "stb_image.h"
-#pragma warning(pop)
 
 namespace {
     using strings::T;
@@ -84,11 +75,9 @@ namespace {
         }
     };
 
-    HWND                      g_window     = nullptr;
-    float                     g_scale      = 1.0f;
-    theme::Fonts              g_fonts;
-    ID3D11ShaderResourceView* g_logo       = nullptr;
-    float                     g_logoAspect = 1.0f;
+    gui::Host    g_host;
+    float        g_scale = 1.0f;
+    theme::Fonts g_fonts;
 
     float             g_alpha        = 1.0f;
     bool              g_inHeader     = false;
@@ -691,47 +680,6 @@ namespace {
         Fill(dl, pos, end, theme::kRaised, S(10.0f));
         Outline(dl, pos, end, theme::Line(0.10f), S(10.0f));
         WrapText(dl, pos + V(16, 8), textW + 1.0f, g_toast.c_str(), 13.0f, 20.0f, theme::kText);
-    }
-
-    bool LoadLogo(ID3D11Device* device, ID3D11DeviceContext* context) {
-        HRSRC res = FindResourceW(nullptr, MAKEINTRESOURCEW(IDR_LOGO), RT_RCDATA);
-        if (!res) return false;
-        HGLOBAL     mem  = LoadResource(nullptr, res);
-        const void* data = mem ? LockResource(mem) : nullptr;
-        const DWORD size = SizeofResource(nullptr, res);
-        if (!data || size == 0) return false;
-
-        int      w = 0, h = 0, n = 0;
-        stbi_uc* px = stbi_load_from_memory(static_cast<const stbi_uc*>(data), static_cast<int>(size), &w, &h, &n, 4);
-        if (!px) return false;
-
-        D3D11_TEXTURE2D_DESC desc{};
-        desc.Width            = static_cast<UINT>(w);
-        desc.Height           = static_cast<UINT>(h);
-        desc.MipLevels        = 0;
-        desc.ArraySize        = 1;
-        desc.Format           = DXGI_FORMAT_R8G8B8A8_UNORM;
-        desc.SampleDesc.Count = 1;
-        desc.Usage            = D3D11_USAGE_DEFAULT;
-        desc.BindFlags        = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
-        desc.MiscFlags        = D3D11_RESOURCE_MISC_GENERATE_MIPS;
-
-        ID3D11Texture2D* tex = nullptr;
-        bool ok = SUCCEEDED(device->CreateTexture2D(&desc, nullptr, &tex));
-        if (ok) {
-            context->UpdateSubresource(tex, 0, nullptr, px, static_cast<UINT>(w * 4), 0);
-
-            D3D11_SHADER_RESOURCE_VIEW_DESC srv{};
-            srv.Format              = desc.Format;
-            srv.ViewDimension       = D3D11_SRV_DIMENSION_TEXTURE2D;
-            srv.Texture2D.MipLevels = static_cast<UINT>(-1);
-            ok = SUCCEEDED(device->CreateShaderResourceView(tex, &srv, &g_logo));
-            if (ok) context->GenerateMips(g_logo);
-            tex->Release();
-        }
-        stbi_image_free(px);
-        g_logoAspect = static_cast<float>(w) / static_cast<float>(h);
-        return ok;
     }
 
     struct EditRequest {
@@ -1352,16 +1300,15 @@ namespace {
         Fill(dl, origin, origin + ImVec2(width, S(kHeaderHeight)), theme::kDeep, 0.0f);
         const float lineY = std::floor(origin.y + S(kHeaderHeight)) - 0.5f;
         dl->AddLine(ImVec2(origin.x, lineY), ImVec2(origin.x + width, lineY), Col(theme::Line(theme::kLine)), 1.0f);
-        if (g_logo) {
+        if (g_host.logo != ImTextureID_Invalid) {
             const ImVec2 a = origin + V(20, 8);
-            dl->AddImage(ImTextureRef(static_cast<ImTextureID>(reinterpret_cast<uintptr_t>(g_logo))), a,
-                         a + ImVec2(S(40.0f) * g_logoAspect, S(40.0f)));
+            dl->AddImage(ImTextureRef(g_host.logo), a, a + ImVec2(S(40.0f) * g_host.logoAspect, S(40.0f)));
         }
 
         float right = origin.x + width - S(12.0f) - S(32.0f);
-        if (IconButton("##close", ImVec2(right, top), Icon::Close, nullptr)) PostMessageW(g_window, WM_CLOSE, 0, 0);
+        if (IconButton("##close", ImVec2(right, top), Icon::Close, nullptr) && g_host.close) g_host.close();
         right -= S(4.0f + 32.0f);
-        if (IconButton("##minimize", ImVec2(right, top), Icon::Minimize, nullptr)) ShowWindow(g_window, SW_MINIMIZE);
+        if (IconButton("##minimize", ImVec2(right, top), Icon::Minimize, nullptr) && g_host.minimize) g_host.minimize();
         right -= S(12.0f);
 
         const std::vector<std::string> names  = profiles::Names();
@@ -2375,19 +2322,11 @@ namespace {
 }
 
 namespace gui {
-    bool Init(HWND window, ID3D11Device* device, ID3D11DeviceContext* context, float dpiScale, const theme::Fonts& fonts) {
-        g_window = window;
-        g_scale  = dpiScale;
-        g_fonts  = fonts;
-        g_saved  = SavedState::Current();
-        return LoadLogo(device, context);
-    }
-
-    void Shutdown() {
-        if (g_logo) {
-            g_logo->Release();
-            g_logo = nullptr;
-        }
+    void Init(const Host& host, float dpiScale, const theme::Fonts& fonts) {
+        g_host  = host;
+        g_scale = dpiScale;
+        g_fonts = fonts;
+        g_saved = SavedState::Current();
     }
 
     bool IsDragArea(float x, float y) {

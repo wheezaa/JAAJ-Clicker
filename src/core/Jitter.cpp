@@ -1,8 +1,8 @@
 #include "core/Jitter.h"
 
-#include <windows.h>
-
 #include <cmath>
+
+#include "platform/Platform.h"
 
 void Jitter::Step(float strength, std::mt19937& rng) {
     std::uniform_real_distribution<float> dist(-strength, strength);
@@ -20,10 +20,5 @@ void Jitter::Reset() {
 
 void Jitter::Move(int dx, int dy) {
     if (dx == 0 && dy == 0) return;
-    INPUT in{};
-    in.type       = INPUT_MOUSE;
-    in.mi.dx      = dx;
-    in.mi.dy      = dy;
-    in.mi.dwFlags = MOUSEEVENTF_MOVE;
-    SendInput(1, &in, sizeof(in));
+    platform::MoveCursorBy(dx, dy);
 }

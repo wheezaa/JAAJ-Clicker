@@ -1,6 +1,4 @@
 #pragma once
-#include <windows.h>
-
 #include <deque>
 #include <optional>
 #include <random>
@@ -28,7 +26,6 @@ private:
     bool   ShouldClick(const Settings& s, const GameView& view) const;
     bool   HoldsForBlock(const Settings& s, const GameView& view) const;
     std::optional<RhythmParams> PlanClicks(const Settings& s, const GameView& view, bool testing) const;
-    void   Post(HWND hwnd, bool down) const;
     void   PublishMeasuredCps(std::deque<double>& clicks) const;
 
     MouseButton  button_;

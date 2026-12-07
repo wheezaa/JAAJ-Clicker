@@ -22,6 +22,7 @@ namespace strings {
         const char* linkFailedBody      = "";
         const char* linkOff             = "";
         const char* linkOffBody         = "";
+        const char* inputFailed         = "";
 
         const char* leftClick           = "";
         const char* rightClick          = "";

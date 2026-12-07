@@ -8,9 +8,9 @@
 
 # JAAJ Clicker
 
-Un autoclicker pour le PvP en Minecraft 1.7.10 et 1.8.9, sur Windows. Tu maintiens le bouton de la souris, il clique au CPS que tu as choisi. Il supprime aussi le hit delay et peut lancer des rafales pile quand ta cible peut reprendre des dégâts.
+Un autoclicker pour le PvP en Minecraft 1.7.10 et 1.8.9, sur Windows, Linux et macOS. Tu maintiens le bouton de la souris, il clique au CPS que tu as choisi. Il supprime aussi le hit delay et peut lancer des rafales pile quand ta cible peut reprendre des dégâts.
 
-Un seul `.exe`, rien à installer, aucun mod, n'importe quel launcher.
+Un seul programme, rien à installer, aucun mod, n'importe quel launcher.
 
 <p align="center">
   <img src="assets/screenshots/clicker-fr.png" alt="Les cartes Clic gauche et Clic droit, chacune avec sa plage de CPS, les Spikes et les filtres d'objets" width="560">
@@ -19,10 +19,13 @@ Un seul `.exe`, rien à installer, aucun mod, n'importe quel launcher.
 ## Démarrer
 
 1. Lance Minecraft.
-2. Lance `JAAJ-Clicker.exe`.
+2. Lance JAAJ Clicker :
+   - Windows : `JAAJ-Clicker.exe`.
+   - Linux : `jaaj-clicker`, après un `chmod +x jaaj-clicker` la première fois.
+   - macOS : dézippe `JAAJ-Clicker-macOS.zip`, puis ouvre `JAAJ Clicker.app`. La première fois, autorise-le dans Réglages Système, Confidentialité et sécurité, sous Accessibilité et Surveillance de l'entrée, puis rouvre-le.
 3. Maintiens le clic gauche ou droit en jeu.
 
-Tes réglages s'enregistrent dans `config.ini`, à côté de l'exe.
+Tes réglages s'enregistrent dans `config.ini` : à côté de l'exe sur Windows, dans `~/.config/jaaj-clicker/` sur Linux, dans `~/Library/Application Support/JAAJ Clicker/` sur macOS.
 
 ## Les clics
 
@@ -51,7 +54,7 @@ Le Hit reset se sert de ta latence, mesurée sur tes premiers coups. Réglages f
 
 ## Objets et menus
 
-Le clicker lit ce que tu tiens en main et l'écran ouvert, grâce à une petite DLL qu'il charge dans le jeu.
+Le clicker lit ce que tu tiens en main et l'écran ouvert, grâce à une petite bibliothèque qu'il charge dans le jeu.
 
 Choisis des objets sur une colonne et elle ne clique qu'avec l'un d'eux en main : épées, haches ou main vide à gauche, blocs, canne à pêche ou projectiles à droite. La canne à pêche peut avoir sa propre plage, plus lente. Le clic droit ne part jamais avec un arc, de la nourriture, une potion, un seau ou une ender pearl en main, donc rien n'est gaspillé.
 
@@ -70,13 +73,19 @@ Un profil garde tous tes réglages de clic sous un nom. Change de profil depuis 
 ## Questions
 
 **Mon antivirus le signale.**
-Le clicker charge une petite DLL dans le jeu, et certains antivirus n'aiment pas ça.
+Le clicker charge une petite bibliothèque dans le jeu, et certains antivirus n'aiment pas ça.
 
 **Le point en haut n'est pas vert.**
-Le clicker a besoin de Minecraft 1.7.10 ou 1.8.9 avec Java 64 bits. Clique sur le point pour voir ce qui manque.
+Le clicker a besoin de Minecraft 1.7.10 ou 1.8.9 avec Java 64 bits. Clique sur le point pour voir ce qui manque. Sur Linux, un launcher installé en Flatpak ou en Snap garde le jeu dans un bac à sable que le clicker ne peut pas atteindre.
 
 **Un truc cloche après une mise à jour.**
-Relance Minecraft pour qu'il charge la nouvelle DLL.
+Relance Minecraft pour qu'il charge la nouvelle bibliothèque.
+
+**Il ne réagit pas sur Linux.**
+Le clicker a besoin d'une session X11, ou de XWayland sous Wayland. Minecraft 1.8.9 passe de toute façon par XWayland.
+
+**macOS refuse de l'ouvrir.**
+L'appli n'est pas signée par Apple. Dans Réglages Système, Confidentialité et sécurité, clique sur Ouvrir quand même.
 
 **Où je peux l'utiliser ?**
 Partout, à tes risques et périls.
@@ -84,7 +93,7 @@ Partout, à tes risques et périls.
 <details>
 <summary><b>Le compiler toi-même</b></summary>
 
-Il te faut Visual Studio 2022 Build Tools avec le C++ workload.
+Sur Windows, il te faut Visual Studio 2022 Build Tools avec le C++ workload.
 
 ```powershell
 $cmake = "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
@@ -93,6 +102,24 @@ $cmake = "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\Common7
 ```
 
 Le programme arrive dans `build/Release/JAAJ Clicker.exe`.
+
+Sur Linux, il te faut CMake, un compilateur C++20, SDL3 et les en-têtes X11 (Xi, Xtst, Xfixes). Si SDL3 n'est pas installé, CMake le télécharge et le compile.
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+```
+
+Le programme arrive dans `build/jaaj-clicker`.
+
+Sur macOS, il te faut les Xcode Command Line Tools et CMake. CMake télécharge et compile SDL3.
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+```
+
+L'appli arrive dans `build/JAAJ Clicker.app`.
 
 </details>
 
@@ -106,6 +133,7 @@ Le code tiers dans `external/` garde sa propre licence :
 
 - [Dear ImGui](https://github.com/ocornut/imgui) : MIT
 - [stb_image](https://github.com/nothings/stb) : MIT ou domaine public
+- [SDL3](https://github.com/libsdl-org/SDL), utilisé sur Linux et macOS : zlib
 - En-têtes JNI d'OpenJDK 8 : GPLv2 avec l'exception Classpath
 
 La police [Nunito](https://github.com/googlefonts/nunito) dans `assets/fonts/` est sous SIL Open Font License 1.1 (`assets/fonts/OFL.txt`).

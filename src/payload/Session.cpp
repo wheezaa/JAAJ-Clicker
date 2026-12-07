@@ -1,27 +1,19 @@
-#include <windows.h>
+#include "payload/Session.h"
 
 #include <cstring>
 
-#include "core/GameLinkChannel.h"
-#include "core/Handle.h"
 #include "core/Timer.h"
-
-#pragma warning(push, 0)
-#include "jni/jni.h"
-#pragma warning(pop)
 
 namespace {
     constexpr double    kPollMs           = 2.0;
     constexpr double    kIdlePollMs       = 50.0;
-    constexpr ULONGLONG kResolveRetryMs   = 1000;
+    constexpr uint64_t  kResolveRetryMs   = 1000;
     constexpr jint      kMaxMissDelay     = 10;
     constexpr jint      kBlockHitOrdinal  = 1;
     constexpr jint      kHotbarSize       = 9;
     constexpr double    kTargetMemoryMs   = 3000.0;
     constexpr jint      kLocalFrameSize   = 64;
     constexpr char      kGameThreadName[] = "Client thread";
-
-    using GetCreatedJavaVMsFn = jint(JNICALL*)(JavaVM**, jsize, jsize*);
 
     struct GameNames {
         const char* minecraftClass;
@@ -55,19 +47,10 @@ namespace {
         {"ave", "ayl", "S", "ag", "h", "m", "s", "bi", "c", "a", "d", "b", "a", "d", "wn", "au", "c"},
     };
 
-    HMODULE g_module = nullptr;
-
     bool Failed(JNIEnv* env) {
         if (!env->ExceptionCheck()) return false;
         env->ExceptionClear();
         return true;
-    }
-
-    bool OwnsForegroundWindow() {
-        HWND  foreground = GetForegroundWindow();
-        DWORD pid        = 0;
-        if (foreground) GetWindowThreadProcessId(foreground, &pid);
-        return pid == GetCurrentProcessId();
     }
 
     struct LazyField {
@@ -95,14 +78,14 @@ namespace {
 
         void Run() {
             PreciseTimer timer;
-            ULONGLONG    nextResolve = 0;
+            uint64_t     nextResolve = 0;
             SetStatus(gamelink::Status::Waiting);
 
             while (!ShouldUnload()) {
                 if (!minecraft_) {
-                    if (!unsupported_ && GetTickCount64() >= nextResolve) {
+                    if (!unsupported_ && TickMs() >= nextResolve) {
                         TryResolve();
-                        nextResolve = GetTickCount64() + kResolveRetryMs;
+                        nextResolve = TickMs() + kResolveRetryMs;
                     }
                     timer.SleepMs(kIdlePollMs);
                     continue;
@@ -120,7 +103,7 @@ namespace {
         }
 
         bool ShouldUnload() const {
-            return channel_.unload || GetTickCount64() - channel_.heartbeat > gamelink::kHeartbeatTimeoutMs;
+            return channel_.unload || TickMs() - channel_.heartbeat > gamelink::kHeartbeatTimeoutMs;
         }
 
         void Poll() {
@@ -129,7 +112,7 @@ namespace {
                 return;
             }
             if (channel_.noHitDelay) ClearMissDelay();
-            if (OwnsForegroundWindow()) PublishGameState();
+            if (payload::OwnsForeground(channel_)) PublishGameState();
             env_->PopLocalFrame(nullptr);
         }
 
@@ -165,13 +148,13 @@ namespace {
             }
             TrackCombat(player, aimedPlayer);
 
-            channel_.gamePid         = GetCurrentProcessId();
+            channel_.gamePid         = payload::ProcessId();
             channel_.inMenu          = inMenu ? 1u : 0u;
             channel_.inContainer     = inContainer ? 1u : 0u;
             channel_.heldItemId      = heldItem;
             channel_.lookingAtBlock  = lookingAtBlock ? 1u : 0u;
             channel_.lookingAtPlayer = aimedPlayer ? 1u : 0u;
-            channel_.stateTick       = GetTickCount64();
+            channel_.stateTick       = TickMs();
         }
 
         void TrackCombat(jobject player, jobject aimedPlayer) {
@@ -278,13 +261,8 @@ namespace {
         }
 
         bool Attach() {
-            HMODULE jvm = GetModuleHandleW(L"jvm.dll");
-            if (!jvm) return false;
-            const auto getVms = reinterpret_cast<GetCreatedJavaVMsFn>(
-                reinterpret_cast<void*>(GetProcAddress(jvm, "JNI_GetCreatedJavaVMs")));
-            JavaVM* vm    = nullptr;
-            jsize   count = 0;
-            if (!getVms || getVms(&vm, 1, &count) != JNI_OK || count < 1 || !vm) return false;
+            JavaVM* vm = payload::FindJavaVM();
+            if (!vm) return false;
 
             char name[] = "JAAJ Game Link";
             JavaVMAttachArgs args{JNI_VERSION_1_6, name, nullptr};
@@ -444,33 +422,11 @@ namespace {
         jint               selfHurtTime_         = 0;
         bool               unsupported_          = false;
     };
-
-    void RunWithChannel() {
-        const UniqueHandle mapping(OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, gamelink::kMappingName));
-        if (!mapping) return;
-        const UniqueView<gamelink::Channel> channel(static_cast<gamelink::Channel*>(
-            MapViewOfFile(mapping.Get(), FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, sizeof(gamelink::Channel))));
-        if (!channel) return;
-        Session session(*channel);
-        session.Run();
-    }
-
-    void RunOnce() {
-        const UniqueHandle marker(CreateMutexW(nullptr, FALSE, gamelink::MarkerName(GetCurrentProcessId()).c_str()));
-        const bool         alreadyRunning = GetLastError() == ERROR_ALREADY_EXISTS;
-        if (marker && !alreadyRunning) RunWithChannel();
-    }
-
-    DWORD WINAPI Worker(LPVOID) {
-        RunOnce();
-        FreeLibraryAndExitThread(g_module, 0);
-    }
 }
 
-BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {
-    if (reason != DLL_PROCESS_ATTACH) return TRUE;
-    g_module = instance;
-    DisableThreadLibraryCalls(instance);
-    const UniqueHandle worker(CreateThread(nullptr, 0, Worker, nullptr, 0, nullptr));
-    return worker ? TRUE : FALSE;
+namespace payload {
+    void RunSession(gamelink::Channel& channel) {
+        Session session(channel);
+        session.Run();
+    }
 }

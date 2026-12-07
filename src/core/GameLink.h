@@ -1,9 +1,8 @@
 #pragma once
-#include <windows.h>
-
 #include <optional>
 
 #include "core/GameLinkChannel.h"
+#include "platform/Platform.h"
 
 namespace gamelink {
     struct GameState {
@@ -23,5 +22,5 @@ namespace gamelink {
     void   Stop();
     Status GetStatus();
 
-    std::optional<GameState> LiveState(HWND minecraft);
+    std::optional<GameState> LiveState(const platform::GameWindow& minecraft);
 }

@@ -9,6 +9,7 @@
 #include "core/Simulation.h"
 #include "core/Target.h"
 #include "core/Timer.h"
+#include "platform/Platform.h"
 
 namespace {
     constexpr double kIdlePollMs    = 2.0;
@@ -29,9 +30,7 @@ void Clicker::Stop() {
 
 bool Clicker::IsHeld() const {
     if (!(IsLeft() ? state::leftHeld : state::rightHeld)) return false;
-
-    if (GetSystemMetrics(SM_SWAPBUTTON)) return true;
-    return (GetAsyncKeyState(IsLeft() ? VK_LBUTTON : VK_RBUTTON) & 0x8000) != 0;
+    return platform::PhysicalButtonDown(IsLeft());
 }
 
 bool Clicker::IsTesting() const {
@@ -64,18 +63,6 @@ std::optional<RhythmParams> Clicker::PlanClicks(const Settings& s, const GameVie
     return ColumnParams(s, IsLeft());
 }
 
-void Clicker::Post(HWND hwnd, bool down) const {
-    POINT pt{};
-    GetCursorPos(&pt);
-    ScreenToClient(hwnd, &pt);
-    const LPARAM pos = MAKELPARAM(pt.x, pt.y);
-
-    if (IsLeft())
-        PostMessageW(hwnd, down ? WM_LBUTTONDOWN : WM_LBUTTONUP, down ? MK_LBUTTON : 0, pos);
-    else
-        PostMessageW(hwnd, down ? WM_RBUTTONDOWN : WM_RBUTTONUP, down ? MK_RBUTTON : 0, pos);
-}
-
 void Clicker::PublishMeasuredCps(std::deque<double>& clicks) const {
     const double now = NowMs();
     while (!clicks.empty() && now - clicks.front() > kCpsWindowMs) clicks.pop_front();
@@ -87,7 +74,7 @@ void Clicker::PublishMeasuredCps(std::deque<double>& clicks) const {
 }
 
 void Clicker::Run(std::stop_token stop) {
-    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+    platform::PrioritizeCurrentThread();
 
     PreciseTimer                  timer;
     std::mt19937                  rng{std::random_device{}()};
@@ -111,13 +98,13 @@ void Clicker::Run(std::stop_token stop) {
         if (!testing) simulator.reset();
         else if (!simulator) simulator.emplace(latency, rng());
 
-        HWND           hwnd   = testing ? nullptr : GetMinecraftWindow();
-        const GameView view   = hwnd ? ObserveGame(hwnd) : GameView{};
-        CombatView     combat = view.combat;
+        const platform::GameWindow game   = testing ? platform::GameWindow{} : GetMinecraftWindow();
+        const GameView             view   = game ? ObserveGame(game) : GameView{};
+        CombatView                 combat = view.combat;
         if (simulator) simulator->Update(NowMs(), combat);
         else if (tracker) tracker->Observe(combat, NowMs());
 
-        const std::optional<RhythmParams> plan = (testing || hwnd) ? PlanClicks(s, view, testing) : std::nullopt;
+        const std::optional<RhythmParams> plan = (testing || game) ? PlanClicks(s, view, testing) : std::nullopt;
         rhythm.Observe(plan ? *plan : ColumnParams(s, IsLeft()), combat, NowMs(), latency, plan.has_value(), rng);
 
         if (!plan) {
@@ -137,7 +124,7 @@ void Clicker::Run(std::stop_token stop) {
                 jitter.Reset();
             }
             if (!holding) {
-                Post(hwnd, true);
+                platform::PostClick(game, IsLeft(), true);
                 holding = true;
             }
             stoppedAt = NowMs();
@@ -171,7 +158,7 @@ void Clicker::Run(std::stop_token stop) {
 
         const Beat   beat = rhythm.Next(*plan, next, rng);
         const double hold = beat.intervalMs * rhythm.HoldRatio(rng);
-        if (!testing) Post(hwnd, true);
+        if (!testing) platform::PostClick(game, IsLeft(), true);
         const double pressedAt = NowMs();
         recentClicks.push_back(pressedAt);
         state::RecordClick(IsLeft(), {pressedAt, gapSpike});
@@ -182,7 +169,7 @@ void Clicker::Run(std::stop_token stop) {
         }
         gapSpike = beat.spike;
         timer.SleepUntil(next + hold);
-        if (!testing) Post(hwnd, false);
+        if (!testing) platform::PostClick(game, IsLeft(), false);
 
         next += beat.intervalMs;
         if (next < NowMs()) next = NowMs();

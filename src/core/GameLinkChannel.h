@@ -1,6 +1,4 @@
 #pragma once
-#include <windows.h>
-
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -33,16 +31,25 @@ namespace gamelink {
         std::atomic<uint64_t> targetHurtAtUs;
         std::atomic<uint32_t> selfHurts;
         std::atomic<uint64_t> selfHurtAtUs;
+
+        std::atomic<uint32_t> foregroundPid;
     };
     static_assert(std::atomic<uint32_t>::is_always_lock_free && std::atomic<uint64_t>::is_always_lock_free);
 
-    inline constexpr wchar_t  kMappingName[]      = L"Local\\JAAJClicker_GameLink";
     inline constexpr uint64_t kHeartbeatTimeoutMs = 15000;
     inline constexpr int32_t  kUnknownItem        = -1;
     inline constexpr int32_t  kEmptyHand          = 0;
     inline constexpr int32_t  kNoTarget           = -1;
 
-    inline std::wstring MarkerName(DWORD pid) {
+#ifdef _WIN32
+    inline constexpr wchar_t kMappingName[] = L"Local\\JAAJClicker_GameLink";
+
+    inline std::wstring MarkerName(uint32_t pid) {
         return L"Local\\JAAJClicker_GameLink_" + std::to_wstring(pid);
     }
+#else
+    inline std::string ChannelName(uint32_t uid) {
+        return "/JAAJClicker_" + std::to_string(uid);
+    }
+#endif
 }

@@ -1,30 +1,47 @@
 #include "ui/Theme.h"
 
-#include <windows.h>
+#include <filesystem>
+#include <system_error>
 
-#include "resource.h"
+#include "core/Resources.h"
 
 namespace {
     constexpr float kBaseFontSize = 13.0f;
-    constexpr char  kFallbackFont[] = "C:\\Windows\\Fonts\\segoeui.ttf";
 
-    ImFont* LoadEmbeddedFont(int resourceId) {
-        HRSRC res = FindResourceW(nullptr, MAKEINTRESOURCEW(resourceId), RT_RCDATA);
-        if (!res) return nullptr;
-        HGLOBAL     mem  = LoadResource(nullptr, res);
-        const void* data = mem ? LockResource(mem) : nullptr;
-        const DWORD size = SizeofResource(nullptr, res);
-        if (!data || size == 0) return nullptr;
+#if defined(_WIN32)
+    constexpr const char* kFallbackFonts[] = {"C:\\Windows\\Fonts\\segoeui.ttf"};
+#elif defined(__APPLE__)
+    constexpr const char* kFallbackFonts[] = {"/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+                                              "/Library/Fonts/Arial Unicode.ttf"};
+#else
+    constexpr const char* kFallbackFonts[] = {"/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
+                                              "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                                              "/usr/share/fonts/TTF/DejaVuSans.ttf",
+                                              "/usr/share/fonts/google-noto/NotoSans-Regular.ttf",
+                                              "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf"};
+#endif
+
+    void MergeFallbackFont() {
+        for (const char* path : kFallbackFonts) {
+            std::error_code error;
+            if (!std::filesystem::exists(path, error)) continue;
+            ImFontConfig fallback;
+            fallback.MergeMode = true;
+            if (ImGui::GetIO().Fonts->AddFontFromFileTTF(path, kBaseFontSize, &fallback)) return;
+        }
+    }
+
+    ImFont* LoadEmbeddedFont(resources::Bytes data) {
+        if (data.empty()) return nullptr;
 
         ImGuiIO&     io = ImGui::GetIO();
         ImFontConfig cfg;
         cfg.FontDataOwnedByAtlas = false;
-        ImFont* font = io.Fonts->AddFontFromMemoryTTF(const_cast<void*>(data), static_cast<int>(size), kBaseFontSize, &cfg);
+        ImFont* font = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(data.data()), static_cast<int>(data.size()),
+                                                      kBaseFontSize, &cfg);
         if (!font) return nullptr;
 
-        ImFontConfig fallback;
-        fallback.MergeMode = true;
-        io.Fonts->AddFontFromFileTTF(kFallbackFont, kBaseFontSize, &fallback);
+        MergeFallbackFont();
         return font;
     }
 }
@@ -80,8 +97,8 @@ namespace theme {
         st.FontSizeBase = kBaseFontSize * kFontEm;
 
         Fonts fonts;
-        fonts.medium   = LoadEmbeddedFont(IDR_FONT_MEDIUM);
-        fonts.semibold = LoadEmbeddedFont(IDR_FONT_SEMIBOLD);
+        fonts.medium   = LoadEmbeddedFont(resources::FontMedium());
+        fonts.semibold = LoadEmbeddedFont(resources::FontSemibold());
         if (!fonts.medium) fonts.medium = ImGui::GetIO().Fonts->AddFontDefault();
         if (!fonts.semibold) fonts.semibold = fonts.medium;
         return fonts;

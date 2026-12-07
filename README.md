@@ -8,9 +8,9 @@
 
 # JAAJ Clicker
 
-An autoclicker for Minecraft 1.7.10 and 1.8.9 PvP, on Windows. You hold the mouse button, it clicks at the CPS you set. It also removes the hit delay and can fire bursts right when your target can take damage again.
+An autoclicker for Minecraft 1.7.10 and 1.8.9 PvP, on Windows, Linux and macOS. You hold the mouse button, it clicks at the CPS you set. It also removes the hit delay and can fire bursts right when your target can take damage again.
 
-One `.exe`, nothing to install, no mod, any launcher.
+One program, nothing to install, no mod, any launcher.
 
 <p align="center">
   <img src="assets/screenshots/clicker-en.png" alt="Left click and right click cards, each with its CPS range, Spikes and item filters" width="560">
@@ -19,10 +19,13 @@ One `.exe`, nothing to install, no mod, any launcher.
 ## Start
 
 1. Start Minecraft.
-2. Start `JAAJ-Clicker.exe`.
+2. Start JAAJ Clicker:
+   - Windows: `JAAJ-Clicker.exe`.
+   - Linux: `jaaj-clicker`, after `chmod +x jaaj-clicker` the first time.
+   - macOS: unzip `JAAJ-Clicker-macOS.zip`, then open `JAAJ Clicker.app`. The first time, allow it in System Settings, Privacy & Security, under Accessibility and Input Monitoring, then open it again.
 3. Hold left or right click in game.
 
-Your settings save to `config.ini`, next to the exe.
+Your settings save to `config.ini`: next to the exe on Windows, in `~/.config/jaaj-clicker/` on Linux, in `~/Library/Application Support/JAAJ Clicker/` on macOS.
 
 ## Clicking
 
@@ -51,7 +54,7 @@ Hit reset uses your latency, measured on your first hits. Fine-tune sets the hei
 
 ## Items and menus
 
-The clicker reads what you hold and which screen is open, through a small DLL it loads into the game.
+The clicker reads what you hold and which screen is open, through a small library it loads into the game.
 
 Pick items on a column and it only clicks with one of them in hand: swords, axes or empty hand on the left, blocks, fishing rod or projectiles on the right. The fishing rod can get its own, slower range. Right click never fires with a bow, food, a potion, a bucket or an ender pearl in hand, so nothing gets wasted.
 
@@ -70,13 +73,19 @@ A profile keeps all your click settings under a name. Switch from the menu at th
 ## Questions
 
 **My antivirus flags it.**
-The clicker loads a small DLL into the game, and some antiviruses don't like that.
+The clicker loads a small library into the game, and some antiviruses don't like that.
 
 **The dot at the top isn't green.**
-The clicker needs Minecraft 1.7.10 or 1.8.9 with 64-bit Java. Click the dot to see what's missing.
+The clicker needs Minecraft 1.7.10 or 1.8.9 with 64-bit Java. Click the dot to see what's missing. On Linux, a launcher installed as a Flatpak or a Snap keeps the game in a sandbox the clicker can't reach.
 
 **Something is off after an update.**
-Restart Minecraft so it loads the new DLL.
+Restart Minecraft so it loads the new library.
+
+**It doesn't react on Linux.**
+The clicker needs an X11 session, or XWayland under Wayland. Minecraft 1.8.9 runs through XWayland anyway.
+
+**macOS won't open it.**
+The app isn't signed by Apple. In System Settings, Privacy & Security, click Open Anyway.
 
 **Where can I use it?**
 Anywhere, at your own risk.
@@ -84,7 +93,7 @@ Anywhere, at your own risk.
 <details>
 <summary><b>Build it yourself</b></summary>
 
-You need Visual Studio 2022 Build Tools with the C++ workload.
+On Windows, you need Visual Studio 2022 Build Tools with the C++ workload.
 
 ```powershell
 $cmake = "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
@@ -93,6 +102,24 @@ $cmake = "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\Common7
 ```
 
 The program ends up in `build/Release/JAAJ Clicker.exe`.
+
+On Linux, you need CMake, a C++20 compiler, SDL3 and the X11 headers (Xi, Xtst, Xfixes). Without SDL3 installed, CMake downloads and builds it.
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+```
+
+The program ends up in `build/jaaj-clicker`.
+
+On macOS, you need the Xcode Command Line Tools and CMake. CMake downloads and builds SDL3.
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+```
+
+The app ends up in `build/JAAJ Clicker.app`.
 
 </details>
 
@@ -106,6 +133,7 @@ Third-party code in `external/` keeps its own license:
 
 - [Dear ImGui](https://github.com/ocornut/imgui): MIT
 - [stb_image](https://github.com/nothings/stb): MIT or public domain
+- [SDL3](https://github.com/libsdl-org/SDL), used on Linux and macOS: zlib
 - JNI headers from OpenJDK 8: GPLv2 with the Classpath exception
 
 The [Nunito](https://github.com/googlefonts/nunito) font in `assets/fonts/` is under the SIL Open Font License 1.1 (`assets/fonts/OFL.txt`).

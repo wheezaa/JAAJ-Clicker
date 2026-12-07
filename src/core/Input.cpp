@@ -1,29 +1,18 @@
 #include "core/Input.h"
 
-#include <windows.h>
-
 #include <atomic>
 #include <bitset>
 #include <cstdio>
-#include <iterator>
-#include <stop_token>
 #include <string>
-#include <thread>
 
+#include "core/Keys.h"
 #include "core/Profiles.h"
 #include "core/State.h"
 #include "core/Target.h"
+#include "platform/Platform.h"
 
 namespace {
-    constexpr UINT  kWatchdogPeriodMs = 1000;
-    constexpr DWORD kHookStaleMs      = 2000;
-
-    std::atomic<bool>  g_ready{false};
-    std::atomic<bool>  g_hooksOk{false};
-    HHOOK              g_mouseHook    = nullptr;
-    HHOOK              g_keyboardHook = nullptr;
-    std::atomic<DWORD> g_lastHookTick{0};
-    std::bitset<256>   g_keyDown;
+    std::bitset<256> g_keyDown;
 
     std::atomic<int>* KeyFor(BindTarget target) {
         switch (target) {
@@ -36,8 +25,8 @@ namespace {
 
     void Bind(BindTarget target, int vk) {
         std::atomic<int>* mine = KeyFor(target);
-        if (!mine || vk == VK_ESCAPE) { state::binding = BindTarget::None; return; }
-        if (vk == VK_DELETE || vk == VK_BACK) { *mine = 0; state::binding = BindTarget::None; return; }
+        if (!mine || vk == keys::kEscape) { state::binding = BindTarget::None; return; }
+        if (vk == keys::kDelete || vk == keys::kBackspace) { *mine = 0; state::binding = BindTarget::None; return; }
 
         for (BindTarget other : {BindTarget::Left, BindTarget::Right, BindTarget::Profile}) {
             if (std::atomic<int>* key = KeyFor(other); key != mine && *key == vk) {
@@ -60,10 +49,38 @@ namespace {
         profiles::ActivateNext();
     }
 
+    const char* PunctuationName(int vk) {
+        switch (vk) {
+        case keys::kSemicolon:     return ";";
+        case keys::kEquals:        return "=";
+        case keys::kComma:         return ",";
+        case keys::kMinus:         return "-";
+        case keys::kPeriod:        return ".";
+        case keys::kSlash:         return "/";
+        case keys::kGrave:         return "`";
+        case keys::kLeftBracket:   return "[";
+        case keys::kBackslash:     return "\\";
+        case keys::kRightBracket:  return "]";
+        case keys::kQuote:         return "'";
+        case keys::kIntlBackslash: return "<";
+        default:                   return nullptr;
+        }
+    }
+}
+
+namespace input {
+    bool Start() {
+        return platform::StartInputHooks();
+    }
+
+    void Stop() {
+        platform::StopInputHooks();
+    }
+
     void OnKeyDown(int vk) {
         if (vk <= 0 || vk > 255) return;
-        const bool repeat = g_keyDown[vk];
-        g_keyDown[vk] = true;
+        const bool repeat = g_keyDown[static_cast<size_t>(vk)];
+        g_keyDown[static_cast<size_t>(vk)] = true;
         if (repeat) return;
 
         const BindTarget target = state::binding;
@@ -78,171 +95,83 @@ namespace {
     }
 
     void OnKeyUp(int vk) {
-        if (vk > 0 && vk <= 255) g_keyDown[vk] = false;
+        if (vk > 0 && vk <= 255) g_keyDown[static_cast<size_t>(vk)] = false;
     }
 
-    LRESULT CALLBACK MouseProc(int code, WPARAM wp, LPARAM lp) {
-        if (code == HC_ACTION) {
-            g_lastHookTick = GetTickCount();
-            const auto* m = reinterpret_cast<const MSLLHOOKSTRUCT*>(lp);
-            if (!(m->flags & LLMHF_INJECTED)) {
-                const int xbtn = HIWORD(m->mouseData) == XBUTTON1 ? VK_XBUTTON1 : VK_XBUTTON2;
-                switch (wp) {
-                case WM_LBUTTONDOWN: state::leftHeld  = true;  break;
-                case WM_LBUTTONUP:   state::leftHeld  = false; break;
-                case WM_RBUTTONDOWN: state::rightHeld = true;  break;
-                case WM_RBUTTONUP:   state::rightHeld = false; break;
-                case WM_MBUTTONDOWN: OnKeyDown(VK_MBUTTON);    break;
-                case WM_MBUTTONUP:   OnKeyUp(VK_MBUTTON);      break;
-                case WM_XBUTTONDOWN: OnKeyDown(xbtn);          break;
-                case WM_XBUTTONUP:   OnKeyUp(xbtn);            break;
-                default: break;
-                }
-            }
-        }
-        return CallNextHookEx(nullptr, code, wp, lp);
+    void OnButton(bool left, bool down) {
+        (left ? state::leftHeld : state::rightHeld) = down;
     }
 
-    LRESULT CALLBACK KeyboardProc(int code, WPARAM wp, LPARAM lp) {
-        if (code == HC_ACTION) {
-            g_lastHookTick = GetTickCount();
-            const auto* k = reinterpret_cast<const KBDLLHOOKSTRUCT*>(lp);
-            if (!(k->flags & LLKHF_INJECTED)) {
-                const int vk = static_cast<int>(k->vkCode);
-                if (wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN) {
-                    OnKeyDown(vk);
-                } else if (wp == WM_KEYUP || wp == WM_SYSKEYUP) {
-                    OnKeyUp(vk);
-                }
-            }
-        }
-        return CallNextHookEx(nullptr, code, wp, lp);
-    }
-
-    void RemoveHooks() {
-        if (g_mouseHook)    { UnhookWindowsHookEx(g_mouseHook);    g_mouseHook    = nullptr; }
-        if (g_keyboardHook) { UnhookWindowsHookEx(g_keyboardHook); g_keyboardHook = nullptr; }
-    }
-
-    bool InstallHooks() {
-        RemoveHooks();
-        HINSTANCE inst = GetModuleHandleW(nullptr);
-        g_mouseHook    = SetWindowsHookExW(WH_MOUSE_LL, MouseProc, inst, 0);
-        g_keyboardHook = SetWindowsHookExW(WH_KEYBOARD_LL, KeyboardProc, inst, 0);
-        g_lastHookTick = GetTickCount();
-        return g_mouseHook && g_keyboardHook;
-    }
-
-    void CALLBACK Watchdog(HWND, UINT, UINT_PTR, DWORD) {
-        LASTINPUTINFO li{};
-        li.cbSize = sizeof(li);
-        if (!GetLastInputInfo(&li)) return;
-        const LONG behind = static_cast<LONG>(li.dwTime - g_lastHookTick.load());
-        if (behind > static_cast<LONG>(kHookStaleMs)) {
-            InstallHooks();
-            state::leftHeld  = false;
-            state::rightHeld = false;
-            g_keyDown.reset();
-        }
-    }
-
-    void ThreadMain(std::stop_token stop) {
-        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
-
-        MSG msg;
-        PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
-
-        g_hooksOk = InstallHooks();
-        const UINT_PTR           timer = SetTimer(nullptr, 0, kWatchdogPeriodMs, Watchdog);
-        const std::stop_callback quit(stop, [id = GetCurrentThreadId()] { PostThreadMessageW(id, WM_QUIT, 0, 0); });
-        g_ready = true;
-        g_ready.notify_one();
-
-        while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
-
-        KillTimer(nullptr, timer);
-        RemoveHooks();
-    }
-
-    std::string Narrow(const wchar_t* w) {
-        char buf[128] = {};
-        WideCharToMultiByte(CP_UTF8, 0, w, -1, buf, sizeof(buf), nullptr, nullptr);
-        return buf;
-    }
-
-    std::jthread g_thread;
-}
-
-namespace input {
-    bool Start() {
-        g_thread = std::jthread(ThreadMain);
-        g_ready.wait(false);
-        return g_hooksOk;
-    }
-
-    void Stop() {
-        if (!g_thread.joinable()) return;
-        g_thread.request_stop();
-        g_thread.join();
+    void ResetHeld() {
+        state::leftHeld  = false;
+        state::rightHeld = false;
+        g_keyDown.reset();
     }
 
     std::string KeyName(int vk) {
         if (vk == 0) return "None";
+        if (std::string label = platform::CharacterKeyLabel(vk); !label.empty()) return label;
         if ((vk >= '0' && vk <= '9') || (vk >= 'A' && vk <= 'Z')) return std::string(1, static_cast<char>(vk));
-        if (vk >= VK_F1 && vk <= VK_F24) return "F" + std::to_string(vk - VK_F1 + 1);
-        if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9) return "Num " + std::to_string(vk - VK_NUMPAD0);
+        if (vk >= keys::kF1 && vk <= keys::kF24) return "F" + std::to_string(vk - keys::kF1 + 1);
+        if (vk >= keys::kNumpad0 && vk <= keys::kNumpad9) return "Num " + std::to_string(vk - keys::kNumpad0);
 
         switch (vk) {
-        case VK_MBUTTON:  return "Middle Mouse";
-        case VK_XBUTTON1: return "Mouse 4";
-        case VK_XBUTTON2: return "Mouse 5";
-        case VK_BACK:     return "Backspace";
-        case VK_TAB:      return "Tab";
-        case VK_RETURN:   return "Enter";
-        case VK_SHIFT:
-        case VK_LSHIFT:   return "Left Shift";
-        case VK_RSHIFT:   return "Right Shift";
-        case VK_CONTROL:
-        case VK_LCONTROL: return "Left Ctrl";
-        case VK_RCONTROL: return "Right Ctrl";
-        case VK_MENU:
-        case VK_LMENU:    return "Left Alt";
-        case VK_RMENU:    return "Right Alt";
-        case VK_PAUSE:    return "Pause";
-        case VK_CAPITAL:  return "Caps Lock";
-        case VK_ESCAPE:   return "Esc";
-        case VK_SPACE:    return "Space";
-        case VK_PRIOR:    return "Page Up";
-        case VK_NEXT:     return "Page Down";
-        case VK_END:      return "End";
-        case VK_HOME:     return "Home";
-        case VK_LEFT:     return "Left";
-        case VK_UP:       return "Up";
-        case VK_RIGHT:    return "Right";
-        case VK_DOWN:     return "Down";
-        case VK_SNAPSHOT: return "Print Screen";
-        case VK_INSERT:   return "Insert";
-        case VK_DELETE:   return "Delete";
-        case VK_LWIN:     return "Left Win";
-        case VK_RWIN:     return "Right Win";
-        case VK_APPS:     return "Menu";
-        case VK_MULTIPLY: return "Num *";
-        case VK_ADD:      return "Num +";
-        case VK_SUBTRACT: return "Num -";
-        case VK_DECIMAL:  return "Num .";
-        case VK_DIVIDE:   return "Num /";
-        case VK_NUMLOCK:  return "Num Lock";
-        case VK_SCROLL:   return "Scroll Lock";
+        case keys::kMiddleButton: return "Middle Mouse";
+        case keys::kMouse4:       return "Mouse 4";
+        case keys::kMouse5:       return "Mouse 5";
+        case keys::kBackspace:    return "Backspace";
+        case keys::kTab:          return "Tab";
+        case keys::kEnter:        return "Enter";
+        case keys::kShift:
+        case keys::kLeftShift:    return "Left Shift";
+        case keys::kRightShift:   return "Right Shift";
+        case keys::kControl:
+        case keys::kLeftControl:  return "Left Ctrl";
+        case keys::kRightControl: return "Right Ctrl";
+#ifdef __APPLE__
+        case keys::kAlt:
+        case keys::kLeftAlt:      return "Left Option";
+        case keys::kRightAlt:     return "Right Option";
+#else
+        case keys::kAlt:
+        case keys::kLeftAlt:      return "Left Alt";
+        case keys::kRightAlt:     return "Right Alt";
+#endif
+        case keys::kPause:        return "Pause";
+        case keys::kCapsLock:     return "Caps Lock";
+        case keys::kEscape:       return "Esc";
+        case keys::kSpace:        return "Space";
+        case keys::kPageUp:       return "Page Up";
+        case keys::kPageDown:     return "Page Down";
+        case keys::kEnd:          return "End";
+        case keys::kHome:         return "Home";
+        case keys::kLeft:         return "Left";
+        case keys::kUp:           return "Up";
+        case keys::kRight:        return "Right";
+        case keys::kDown:         return "Down";
+        case keys::kPrintScreen:  return "Print Screen";
+        case keys::kInsert:       return "Insert";
+        case keys::kDelete:       return "Delete";
+#ifdef __APPLE__
+        case keys::kLeftWin:      return "Left Cmd";
+        case keys::kRightWin:     return "Right Cmd";
+#else
+        case keys::kLeftWin:      return "Left Win";
+        case keys::kRightWin:     return "Right Win";
+#endif
+        case keys::kMenu:         return "Menu";
+        case keys::kMultiply:     return "Num *";
+        case keys::kAdd:          return "Num +";
+        case keys::kSubtract:     return "Num -";
+        case keys::kDecimal:      return "Num .";
+        case keys::kDivide:       return "Num /";
+        case keys::kNumLock:      return "Num Lock";
+        case keys::kScrollLock:   return "Scroll Lock";
         default: break;
         }
 
-        const UINT scan = MapVirtualKeyW(static_cast<UINT>(vk), MAPVK_VK_TO_VSC);
-        wchar_t name[64] = {};
-        if (scan != 0 && GetKeyNameTextW(static_cast<LONG>((scan & 0xFF) << 16), name, static_cast<int>(std::size(name))) > 0)
-            return Narrow(name);
+        if (std::string name = platform::SystemKeyName(vk); !name.empty()) return name;
+        if (const char* name = PunctuationName(vk)) return name;
 
         char fallback[16];
         std::snprintf(fallback, sizeof(fallback), "Key 0x%02X", vk);
