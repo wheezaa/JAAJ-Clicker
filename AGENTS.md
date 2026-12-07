@@ -38,7 +38,7 @@ cmake --build build
 
 Output: `build/jaaj-clicker` on Linux, `build/JAAJ Clicker.app` on macOS. The build must stay at **zero warnings** (`-Wall -Wextra`). Linux needs the dev packages of SDL3 (or CMake fetches it), X11, Xi, Xtst and Xfixes. macOS needs the Xcode Command Line Tools; the deployment target is macOS 11.
 
-The macOS code cannot be compiled on Windows or Linux: check it on a Mac or in CI before a release. `.github/workflows/build.yml` builds the three platforms on a `v*` tag or by hand (macOS as a universal app, Linux on Ubuntu 22.04 with SDL3 linked statically) and uploads the release assets.
+The macOS code cannot be compiled on Windows or Linux: check it on a Mac or in CI before a release. `.github/workflows/build.yml` builds the three platforms on every push and pull request, and by hand (a newer push on the same branch cancels the run in progress) (macOS as a universal app, Linux on Ubuntu 22.04 with SDL3 linked statically) and uploads the release assets.
 
 ## Layout
 

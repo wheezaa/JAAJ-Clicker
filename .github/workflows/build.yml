@@ -2,8 +2,15 @@ name: Build
 
 on:
   push:
-    tags: ["v*"]
+  pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   windows:
