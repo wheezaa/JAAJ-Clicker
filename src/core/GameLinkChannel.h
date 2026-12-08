@@ -44,12 +44,8 @@ namespace gamelink {
 #ifdef _WIN32
     inline constexpr wchar_t kMappingName[] = L"Local\\JAAJClicker_GameLink";
 
-    inline std::wstring MarkerName(uint32_t pid) {
-        return L"Local\\JAAJClicker_GameLink_" + std::to_wstring(pid);
-    }
+    inline std::wstring MarkerName(uint32_t pid) { return L"Local\\JAAJClicker_GameLink_" + std::to_wstring(pid); }
 #else
-    inline std::string ChannelName(uint32_t uid) {
-        return "/JAAJClicker_" + std::to_string(uid);
-    }
+    inline std::string ChannelName(uint32_t uid) { return "/JAAJClicker_" + std::to_string(uid); }
 #endif
 }

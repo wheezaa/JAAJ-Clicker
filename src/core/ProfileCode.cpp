@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <iterator>
+#include <ranges>
 #include <span>
 #include <utility>
 #include <vector>
@@ -50,8 +51,8 @@ namespace {
     };
 
     constexpr bool Settings::* kBoolFields[] = {
-        &Settings::leftEnabled, &Settings::leftSpikes,  &Settings::spikeRandom, &Settings::spikesOnPlayers,
-        &Settings::spikeOpener, &Settings::spikeHitSync, &Settings::spikeCounter, &Settings::jitter,
+        &Settings::leftEnabled, &Settings::leftSpikes,          &Settings::spikeRandom,  &Settings::spikesOnPlayers,
+        &Settings::spikeOpener, &Settings::spikeHitSync,        &Settings::spikeCounter, &Settings::jitter,
         &Settings::inventory,   &Settings::allowBreakingBlocks, &Settings::rightEnabled,
     };
 
@@ -72,7 +73,7 @@ namespace {
 
     uint16_t Checksum(Bytes bytes) {
         uint32_t hash = 2166136261u;
-        for (uint8_t b : bytes) {
+        for (const uint8_t b : bytes) {
             hash ^= b;
             hash *= 16777619u;
         }
@@ -95,7 +96,8 @@ namespace {
         }
 
         bool U16(uint16_t& value) {
-            uint8_t lo = 0, hi = 0;
+            uint8_t lo = 0;
+            uint8_t hi = 0;
             if (!U8(lo) || !U8(hi)) return false;
             value = static_cast<uint16_t>(lo | (hi << 8));
             return true;
@@ -112,7 +114,7 @@ namespace {
         std::string out;
         uint32_t    buffer = 0;
         int         bits   = 0;
-        for (uint8_t b : bytes) {
+        for (const uint8_t b : bytes) {
             buffer = (buffer << 8) | b;
             bits += 8;
             while (bits >= 6) {
@@ -128,7 +130,7 @@ namespace {
         std::vector<uint8_t> out;
         uint32_t             buffer = 0;
         int                  bits   = 0;
-        for (char c : text) {
+        for (const char c : text) {
             const char* at = std::find(std::begin(kAlphabet), std::end(kAlphabet) - 1, c);
             if (at == std::end(kAlphabet) - 1) return std::nullopt;
             buffer = (buffer << 6) | static_cast<uint32_t>(at - kAlphabet);
@@ -142,8 +144,9 @@ namespace {
     }
 
     std::string Trim(const std::string& text) {
-        const auto first = std::find_if_not(text.begin(), text.end(), [](unsigned char c) { return std::isspace(c); });
-        const auto last  = std::find_if_not(text.rbegin(), text.rend(), [](unsigned char c) { return std::isspace(c); });
+        const auto first = std::ranges::find_if_not(text, [](unsigned char c) { return std::isspace(c); });
+        const auto last =
+            std::ranges::find_if_not(std::ranges::reverse_view(text), [](unsigned char c) { return std::isspace(c); });
         return first < last.base() ? std::string(first, last.base()) : std::string();
     }
 
@@ -158,7 +161,7 @@ namespace {
 
 namespace profilecode {
     std::string Encode(const profiles::Profile& profile) {
-        const Settings& s = profile.settings;
+        const Settings&      s = profile.settings;
         std::vector<uint8_t> bytes{kVersion, static_cast<uint8_t>(profile.name.size())};
         bytes.insert(bytes.end(), profile.name.begin(), profile.name.end());
 
@@ -182,14 +185,15 @@ namespace profilecode {
         const auto bytes = FromBase64(text.substr(std::size(kPrefix) - 1));
         if (!bytes || bytes->size() < 4) return std::nullopt;
 
-        const Bytes    all(*bytes);
-        const Bytes    body    = all.first(all.size() - 2);
-        const Bytes    trailer = all.last(2);
-        const uint16_t stored  = static_cast<uint16_t>(trailer[0] | (trailer[1] << 8));
+        const Bytes all(*bytes);
+        const Bytes body    = all.first(all.size() - 2);
+        const Bytes trailer = all.last(2);
+        const auto  stored  = static_cast<uint16_t>(trailer[0] | (trailer[1] << 8));
         if (stored != Checksum(body)) return std::nullopt;
 
         Reader  in(body);
-        uint8_t version = 0, nameLength = 0;
+        uint8_t version    = 0;
+        uint8_t nameLength = 0;
         if (!in.U8(version) || version != kVersion || !in.U8(nameLength)) return std::nullopt;
 
         profiles::Profile profile;
@@ -207,8 +211,9 @@ namespace profilecode {
             s.*f.field = limits::Snap(static_cast<float>(static_cast<int16_t>(raw)) / kFloatScale, f.lo, f.hi);
         }
 
-        uint16_t flags = 0;
-        uint8_t  leftMask = 0, rightMask = 0;
+        uint16_t flags     = 0;
+        uint8_t  leftMask  = 0;
+        uint8_t  rightMask = 0;
         if (!in.U16(flags) || !in.U8(leftMask) || !in.U8(rightMask) || !in.AtEnd()) return std::nullopt;
         for (int i = 0; i < kHeightBit; ++i) s.*kBoolFields[i] = ((flags >> i) & 1u) != 0;
         s.spikeHeight   = ((flags >> kHeightBit) & 1u) ? SpikeHeight::Target : SpikeHeight::AboveMax;

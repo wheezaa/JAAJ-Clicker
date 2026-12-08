@@ -11,12 +11,10 @@ namespace {
     int                            g_active   = profiles::kNone;
     uint32_t                       g_revision = 0;
 
-    bool IsValid(int index) {
-        return index >= 0 && index < static_cast<int>(g_profiles.size());
-    }
+    bool IsValid(int index) { return index >= 0 && index < static_cast<int>(g_profiles.size()); }
 
     bool SameName(const std::string& a, const std::string& b) {
-        return std::equal(a.begin(), a.end(), b.begin(), b.end(), [](char x, char y) {
+        return std::ranges::equal(a, b, [](char x, char y) {
             return std::tolower(static_cast<unsigned char>(x)) == std::tolower(static_cast<unsigned char>(y));
         });
     }
@@ -34,8 +32,7 @@ namespace {
 
     std::string UniqueNameLocked(const std::string& base) {
         const auto taken = [](const std::string& name) {
-            return std::any_of(g_profiles.begin(), g_profiles.end(),
-                               [&](const profiles::Profile& p) { return SameName(p.name, name); });
+            return std::ranges::any_of(g_profiles, [&](const profiles::Profile& p) { return SameName(p.name, name); });
         };
         if (!taken(base)) return base;
         for (int i = 2;; ++i) {
@@ -56,7 +53,7 @@ namespace {
 namespace profiles {
     std::string CleanName(const std::string& name) {
         std::string clean;
-        for (char c : name)
+        for (const char c : name)
             if (c >= 0x20 && c <= 0x7E) clean += c;
         const size_t first = clean.find_first_not_of(' ');
         if (first == std::string::npos) return {};
@@ -66,25 +63,26 @@ namespace profiles {
     }
 
     std::vector<std::string> Names() {
-        std::lock_guard lock(g_mutex);
+        const std::lock_guard    lock(g_mutex);
         std::vector<std::string> names;
+        names.reserve(g_profiles.size());
         for (const Profile& p : g_profiles) names.push_back(p.name);
         return names;
     }
 
     int ActiveIndex() {
-        std::lock_guard lock(g_mutex);
+        const std::lock_guard lock(g_mutex);
         return g_active;
     }
 
     uint32_t Revision() {
-        std::lock_guard lock(g_mutex);
+        const std::lock_guard lock(g_mutex);
         return g_revision;
     }
 
     NameError Create(const std::string& name) {
-        const std::string clean = CleanName(name);
-        std::lock_guard lock(g_mutex);
+        const std::string     clean = CleanName(name);
+        const std::lock_guard lock(g_mutex);
         if (static_cast<int>(g_profiles.size()) >= kMaxProfiles) return NameError::TooMany;
         if (const NameError error = CheckName(clean, kNone); error != NameError::None) return error;
         StoreLiveSettings();
@@ -95,14 +93,14 @@ namespace profiles {
     }
 
     std::string UniqueName(const std::string& base) {
-        const std::string clean = CleanName(base);
-        std::lock_guard lock(g_mutex);
+        const std::string     clean = CleanName(base);
+        const std::lock_guard lock(g_mutex);
         return UniqueNameLocked(clean.empty() ? "Profile" : clean);
     }
 
     int Add(const std::string& name, const Settings& settings) {
-        const std::string clean = CleanName(name);
-        std::lock_guard lock(g_mutex);
+        const std::string     clean = CleanName(name);
+        const std::lock_guard lock(g_mutex);
         if (static_cast<int>(g_profiles.size()) >= kMaxProfiles) return kNone;
         g_profiles.push_back({UniqueNameLocked(clean.empty() ? "Imported" : clean), settings});
         const int index = static_cast<int>(g_profiles.size()) - 1;
@@ -112,8 +110,8 @@ namespace profiles {
     }
 
     NameError Rename(int index, const std::string& name) {
-        const std::string clean = CleanName(name);
-        std::lock_guard lock(g_mutex);
+        const std::string     clean = CleanName(name);
+        const std::lock_guard lock(g_mutex);
         if (!IsValid(index)) return NameError::Empty;
         if (const NameError error = CheckName(clean, index); error != NameError::None) return error;
         g_profiles[index].name = clean;
@@ -122,7 +120,7 @@ namespace profiles {
     }
 
     void Remove(int index) {
-        std::lock_guard lock(g_mutex);
+        const std::lock_guard lock(g_mutex);
         if (!IsValid(index)) return;
         g_profiles.erase(g_profiles.begin() + index);
         ++g_revision;
@@ -134,19 +132,19 @@ namespace profiles {
     }
 
     void Activate(int index) {
-        std::lock_guard lock(g_mutex);
+        const std::lock_guard lock(g_mutex);
         if (index != g_active && IsValid(index)) SwitchTo(index);
     }
 
     std::optional<std::string> ActivateNext() {
-        std::lock_guard lock(g_mutex);
+        const std::lock_guard lock(g_mutex);
         if (g_profiles.empty()) return std::nullopt;
         SwitchTo(IsValid(g_active) ? (g_active + 1) % static_cast<int>(g_profiles.size()) : 0);
         return g_profiles[g_active].name;
     }
 
     void Replace(std::vector<Profile> list, int active) {
-        std::lock_guard lock(g_mutex);
+        const std::lock_guard lock(g_mutex);
         g_profiles = std::move(list);
         g_active   = kNone;
         if (!g_profiles.empty()) SwitchTo(IsValid(active) ? active : 0);
@@ -154,7 +152,7 @@ namespace profiles {
     }
 
     std::vector<Profile> Snapshot(int& active) {
-        std::lock_guard lock(g_mutex);
+        const std::lock_guard lock(g_mutex);
         StoreLiveSettings();
         active = g_active;
         return g_profiles;

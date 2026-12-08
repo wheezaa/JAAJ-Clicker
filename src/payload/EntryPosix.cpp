@@ -44,17 +44,11 @@ namespace {
 }
 
 namespace payload {
-    JavaVM* FindJavaVM() {
-        return g_vm;
-    }
+    JavaVM* FindJavaVM() { return g_vm; }
 
-    bool OwnsForeground(const gamelink::Channel& channel) {
-        return channel.foregroundPid == ProcessId();
-    }
+    bool OwnsForeground(const gamelink::Channel& channel) { return channel.foregroundPid == ProcessId(); }
 
-    uint32_t ProcessId() {
-        return static_cast<uint32_t>(getpid());
-    }
+    uint32_t ProcessId() { return static_cast<uint32_t>(getpid()); }
 }
 
 extern "C" JNIEXPORT jint JNICALL Agent_OnAttach(JavaVM* vm, char* options, void*) {

@@ -15,9 +15,7 @@ namespace {
     constexpr int    kNoTarget         = -1;
 }
 
-FightTracker::FightTracker() {
-    Reset();
-}
+FightTracker::FightTracker() { Reset(); }
 
 double FightTracker::LatencyMs() const {
     if (samples_.size() < kMinSamples) return kDefaultLatencyMs;
@@ -52,10 +50,10 @@ void FightTracker::Observe(const CombatView& combat, double nowMs) {
     const bool sameTarget    = synced_ && !targetChanged && combat.targetId != kNoTarget;
     const bool newTargetHurt = sameTarget && combat.targetHurts != targetHurts_;
     const bool newSelfHurt   = synced_ && combat.selfHurts != selfHurts_;
-    synced_      = true;
-    targetId_    = combat.targetId;
-    targetHurts_ = combat.targetHurts;
-    selfHurts_   = combat.selfHurts;
+    synced_                  = true;
+    targetId_                = combat.targetId;
+    targetHurts_             = combat.targetHurts;
+    selfHurts_               = combat.selfHurts;
 
     bool changed = false;
     if (targetChanged || newSelfHurt) {

@@ -25,9 +25,7 @@ namespace {
 
     const Place kBasePlace{"Left", "Right", "", ""};
 
-    std::string ProfileSection(int index) {
-        return "Profile" + std::to_string(index + 1);
-    }
+    std::string ProfileSection(int index) { return "Profile" + std::to_string(index + 1); }
 
     Place ProfilePlace(int index) {
         const std::string section = ProfileSection(index);
@@ -82,59 +80,64 @@ namespace {
 
     std::string Printable(const std::string& text) {
         std::string clean;
-        for (char c : text) clean += static_cast<unsigned char>(c) < 0x80 ? c : '?';
+        for (const char c : text) clean += static_cast<unsigned char>(c) < 0x80 ? c : '?';
         return clean;
     }
 
     Settings ReadClicks(const Ini& ini, const Place& at, const Settings& d) {
         using namespace limits;
-        const std::string& L  = at.left;
-        const std::string& R  = at.right;
-        const std::string& lp = at.leftPrefix;
-        const std::string& rp = at.rightPrefix;
-        const int leftMaskLimit  = items::MaskLimit(items::kLeftCategories);
-        const int rightMaskLimit = items::MaskLimit(items::kRightCategories);
+        const std::string& leftSection    = at.left;
+        const std::string& rightSection   = at.right;
+        const std::string& lp             = at.leftPrefix;
+        const std::string& rp             = at.rightPrefix;
+        const int          leftMaskLimit  = items::MaskLimit(items::kLeftCategories);
+        const int          rightMaskLimit = items::MaskLimit(items::kRightCategories);
 
-        Settings s            = d;
-        s.leftEnabled         = ReadBool(ini, L, lp + "Enabled", d.leftEnabled);
-        s.leftMinCps          = ReadFloat(ini, L, lp + "MinCps", d.leftMinCps, kMinCps, kMaxCps);
-        s.leftMaxCps          = ReadFloat(ini, L, lp + "MaxCps", d.leftMaxCps, kMinCps, kMaxCps);
-        s.leftSpikes          = ReadBool(ini, L, lp + "Spikes", d.leftSpikes);
-        s.spikeHeight         = static_cast<SpikeHeight>(
-            ReadInt(ini, L, lp + "SpikeHeight", static_cast<int>(d.spikeHeight), 0, static_cast<int>(SpikeHeight::Target)));
-        s.spikeMinBoost       = ReadFloat(ini, L, lp + "SpikeMinBoost", d.spikeMinBoost, kMinBoost, kMaxBoost);
-        s.spikeMaxBoost       = ReadFloat(ini, L, lp + "SpikeMaxBoost", d.spikeMaxBoost, kMinBoost, kMaxBoost);
-        s.spikeMinTarget      = ReadFloat(ini, L, lp + "SpikeMinTarget", d.spikeMinTarget, kMinCps, kMaxCps);
-        s.spikeMaxTarget      = ReadFloat(ini, L, lp + "SpikeMaxTarget", d.spikeMaxTarget, kMinCps, kMaxCps);
-        s.spikeMinDuration    = ReadFloat(ini, L, lp + "SpikeMinDuration", d.spikeMinDuration, kMinDuration, kMaxDuration);
-        s.spikeMaxDuration    = ReadFloat(ini, L, lp + "SpikeMaxDuration", d.spikeMaxDuration, kMinDuration, kMaxDuration);
-        s.spikeRamp           = ReadFloat(ini, L, lp + "SpikeRamp", d.spikeRamp, kMinRamp, kMaxRamp);
-        s.spikeMinEvery       = ReadFloat(ini, L, lp + "SpikeMinEvery", d.spikeMinEvery, kMinEvery, kMaxEvery);
-        s.spikeMaxEvery       = ReadFloat(ini, L, lp + "SpikeMaxEvery", d.spikeMaxEvery, kMinEvery, kMaxEvery);
-        s.spikeCooldown       = ReadFloat(ini, L, lp + "SpikeCooldown", d.spikeCooldown, kMinCooldown, kMaxCooldown);
-        s.spikeRandom         = ReadBool(ini, L, lp + "SpikeRandom", d.spikeRandom);
-        s.spikesOnPlayers     = ReadBool(ini, L, lp + "SpikesOnPlayers", d.spikesOnPlayers);
-        s.spikeOpener         = ReadBool(ini, L, lp + "SpikeOpener", d.spikeOpener);
-        s.spikeHitSync        = ReadBool(ini, L, lp + "SpikeHitSync", d.spikeHitSync);
-        s.spikeCounter        = ReadBool(ini, L, lp + "SpikeCounter", d.spikeCounter);
-        s.spikeSyncOffset     = ReadFloat(ini, L, lp + "SpikeSyncOffset", d.spikeSyncOffset, kMinSyncOffset, kMaxSyncOffset);
-        s.jitter              = ReadBool(ini, L, lp + "Jitter", d.jitter);
-        s.jitterStrength      = ReadFloat(ini, L, lp + "JitterStrength", d.jitterStrength, kMinJitter, kMaxJitter);
-        s.inventory           = ReadBool(ini, L, lp + "Inventory", d.inventory);
-        s.inventoryMinCps     = ReadFloat(ini, L, lp + "InventoryMinCps", d.inventoryMinCps, kMinCps, kMaxCps);
-        s.inventoryMaxCps     = ReadFloat(ini, L, lp + "InventoryMaxCps", d.inventoryMaxCps, kMinCps, kMaxCps);
-        s.allowBreakingBlocks = ReadBool(ini, L, lp + "AllowBreakingBlocks", d.allowBreakingBlocks);
-        s.leftItemMask        = ReadMask(ini, L, lp + "ItemMask", d.leftItemMask, leftMaskLimit);
+        Settings s    = d;
+        s.leftEnabled = ReadBool(ini, leftSection, lp + "Enabled", d.leftEnabled);
+        s.leftMinCps  = ReadFloat(ini, leftSection, lp + "MinCps", d.leftMinCps, kMinCps, kMaxCps);
+        s.leftMaxCps  = ReadFloat(ini, leftSection, lp + "MaxCps", d.leftMaxCps, kMinCps, kMaxCps);
+        s.leftSpikes  = ReadBool(ini, leftSection, lp + "Spikes", d.leftSpikes);
+        s.spikeHeight =
+            static_cast<SpikeHeight>(ReadInt(ini, leftSection, lp + "SpikeHeight", static_cast<int>(d.spikeHeight), 0,
+                                             static_cast<int>(SpikeHeight::Target)));
+        s.spikeMinBoost  = ReadFloat(ini, leftSection, lp + "SpikeMinBoost", d.spikeMinBoost, kMinBoost, kMaxBoost);
+        s.spikeMaxBoost  = ReadFloat(ini, leftSection, lp + "SpikeMaxBoost", d.spikeMaxBoost, kMinBoost, kMaxBoost);
+        s.spikeMinTarget = ReadFloat(ini, leftSection, lp + "SpikeMinTarget", d.spikeMinTarget, kMinCps, kMaxCps);
+        s.spikeMaxTarget = ReadFloat(ini, leftSection, lp + "SpikeMaxTarget", d.spikeMaxTarget, kMinCps, kMaxCps);
+        s.spikeMinDuration =
+            ReadFloat(ini, leftSection, lp + "SpikeMinDuration", d.spikeMinDuration, kMinDuration, kMaxDuration);
+        s.spikeMaxDuration =
+            ReadFloat(ini, leftSection, lp + "SpikeMaxDuration", d.spikeMaxDuration, kMinDuration, kMaxDuration);
+        s.spikeRamp     = ReadFloat(ini, leftSection, lp + "SpikeRamp", d.spikeRamp, kMinRamp, kMaxRamp);
+        s.spikeMinEvery = ReadFloat(ini, leftSection, lp + "SpikeMinEvery", d.spikeMinEvery, kMinEvery, kMaxEvery);
+        s.spikeMaxEvery = ReadFloat(ini, leftSection, lp + "SpikeMaxEvery", d.spikeMaxEvery, kMinEvery, kMaxEvery);
+        s.spikeCooldown =
+            ReadFloat(ini, leftSection, lp + "SpikeCooldown", d.spikeCooldown, kMinCooldown, kMaxCooldown);
+        s.spikeRandom     = ReadBool(ini, leftSection, lp + "SpikeRandom", d.spikeRandom);
+        s.spikesOnPlayers = ReadBool(ini, leftSection, lp + "SpikesOnPlayers", d.spikesOnPlayers);
+        s.spikeOpener     = ReadBool(ini, leftSection, lp + "SpikeOpener", d.spikeOpener);
+        s.spikeHitSync    = ReadBool(ini, leftSection, lp + "SpikeHitSync", d.spikeHitSync);
+        s.spikeCounter    = ReadBool(ini, leftSection, lp + "SpikeCounter", d.spikeCounter);
+        s.spikeSyncOffset =
+            ReadFloat(ini, leftSection, lp + "SpikeSyncOffset", d.spikeSyncOffset, kMinSyncOffset, kMaxSyncOffset);
+        s.jitter         = ReadBool(ini, leftSection, lp + "Jitter", d.jitter);
+        s.jitterStrength = ReadFloat(ini, leftSection, lp + "JitterStrength", d.jitterStrength, kMinJitter, kMaxJitter);
+        s.inventory      = ReadBool(ini, leftSection, lp + "Inventory", d.inventory);
+        s.inventoryMinCps = ReadFloat(ini, leftSection, lp + "InventoryMinCps", d.inventoryMinCps, kMinCps, kMaxCps);
+        s.inventoryMaxCps = ReadFloat(ini, leftSection, lp + "InventoryMaxCps", d.inventoryMaxCps, kMinCps, kMaxCps);
+        s.allowBreakingBlocks = ReadBool(ini, leftSection, lp + "AllowBreakingBlocks", d.allowBreakingBlocks);
+        s.leftItemMask        = ReadMask(ini, leftSection, lp + "ItemMask", d.leftItemMask, leftMaskLimit);
 
-        s.rightEnabled        = ReadBool(ini, R, rp + "Enabled", d.rightEnabled);
-        s.rightMinCps         = ReadFloat(ini, R, rp + "MinCps", d.rightMinCps, kMinCps, kMaxCps);
-        s.rightMaxCps         = ReadFloat(ini, R, rp + "MaxCps", d.rightMaxCps, kMinCps, kMaxCps);
-        s.rodMinCps           = ReadFloat(ini, R, rp + "RodMinCps", d.rodMinCps, kMinCps, kMaxCps);
-        s.rodMaxCps           = ReadFloat(ini, R, rp + "RodMaxCps", d.rodMaxCps, kMinCps, kMaxCps);
-        s.rightItemMask       = ReadMask(ini, R, rp + "ItemMask", d.rightItemMask, rightMaskLimit);
+        s.rightEnabled  = ReadBool(ini, rightSection, rp + "Enabled", d.rightEnabled);
+        s.rightMinCps   = ReadFloat(ini, rightSection, rp + "MinCps", d.rightMinCps, kMinCps, kMaxCps);
+        s.rightMaxCps   = ReadFloat(ini, rightSection, rp + "MaxCps", d.rightMaxCps, kMinCps, kMaxCps);
+        s.rodMinCps     = ReadFloat(ini, rightSection, rp + "RodMinCps", d.rodMinCps, kMinCps, kMaxCps);
+        s.rodMaxCps     = ReadFloat(ini, rightSection, rp + "RodMaxCps", d.rodMaxCps, kMinCps, kMaxCps);
+        s.rightItemMask = ReadMask(ini, rightSection, rp + "ItemMask", d.rightItemMask, rightMaskLimit);
 
-        if (!ReadBool(ini, L, lp + "ItemFilter", true)) s.leftItemMask  = 0;
-        if (!ReadBool(ini, R, rp + "ItemFilter", true)) s.rightItemMask = 0;
+        if (!ReadBool(ini, leftSection, lp + "ItemFilter", true)) s.leftItemMask = 0;
+        if (!ReadBool(ini, rightSection, rp + "ItemFilter", true)) s.rightItemMask = 0;
 
         SortRange(s.leftMinCps, s.leftMaxCps);
         SortRange(s.spikeMinBoost, s.spikeMaxBoost);
@@ -148,50 +151,50 @@ namespace {
     }
 
     void WriteClicks(Ini& ini, const Place& at, const Settings& s) {
-        const std::string& L  = at.left;
-        const std::string& R  = at.right;
-        const std::string& lp = at.leftPrefix;
-        const std::string& rp = at.rightPrefix;
+        const std::string& leftSection  = at.left;
+        const std::string& rightSection = at.right;
+        const std::string& lp           = at.leftPrefix;
+        const std::string& rp           = at.rightPrefix;
 
-        WriteInt(ini, L, lp + "Enabled", s.leftEnabled);
-        WriteFloat(ini, L, lp + "MinCps", s.leftMinCps);
-        WriteFloat(ini, L, lp + "MaxCps", s.leftMaxCps);
-        WriteInt(ini, L, lp + "Spikes", s.leftSpikes);
-        WriteInt(ini, L, lp + "SpikeHeight", static_cast<int>(s.spikeHeight));
-        WriteFloat(ini, L, lp + "SpikeMinBoost", s.spikeMinBoost);
-        WriteFloat(ini, L, lp + "SpikeMaxBoost", s.spikeMaxBoost);
-        WriteFloat(ini, L, lp + "SpikeMinTarget", s.spikeMinTarget);
-        WriteFloat(ini, L, lp + "SpikeMaxTarget", s.spikeMaxTarget);
-        WriteFloat(ini, L, lp + "SpikeMinDuration", s.spikeMinDuration);
-        WriteFloat(ini, L, lp + "SpikeMaxDuration", s.spikeMaxDuration);
-        WriteFloat(ini, L, lp + "SpikeRamp", s.spikeRamp);
-        WriteFloat(ini, L, lp + "SpikeMinEvery", s.spikeMinEvery);
-        WriteFloat(ini, L, lp + "SpikeMaxEvery", s.spikeMaxEvery);
-        WriteFloat(ini, L, lp + "SpikeCooldown", s.spikeCooldown);
-        WriteInt(ini, L, lp + "SpikeRandom", s.spikeRandom);
-        WriteInt(ini, L, lp + "SpikesOnPlayers", s.spikesOnPlayers);
-        WriteInt(ini, L, lp + "SpikeOpener", s.spikeOpener);
-        WriteInt(ini, L, lp + "SpikeHitSync", s.spikeHitSync);
-        WriteInt(ini, L, lp + "SpikeCounter", s.spikeCounter);
-        WriteFloat(ini, L, lp + "SpikeSyncOffset", s.spikeSyncOffset);
-        WriteInt(ini, L, lp + "Jitter", s.jitter);
-        WriteFloat(ini, L, lp + "JitterStrength", s.jitterStrength);
-        WriteInt(ini, L, lp + "Inventory", s.inventory);
-        WriteFloat(ini, L, lp + "InventoryMinCps", s.inventoryMinCps);
-        WriteFloat(ini, L, lp + "InventoryMaxCps", s.inventoryMaxCps);
-        WriteInt(ini, L, lp + "AllowBreakingBlocks", s.allowBreakingBlocks);
-        WriteInt(ini, L, lp + "ItemMask", s.leftItemMask);
+        WriteInt(ini, leftSection, lp + "Enabled", s.leftEnabled);
+        WriteFloat(ini, leftSection, lp + "MinCps", s.leftMinCps);
+        WriteFloat(ini, leftSection, lp + "MaxCps", s.leftMaxCps);
+        WriteInt(ini, leftSection, lp + "Spikes", s.leftSpikes);
+        WriteInt(ini, leftSection, lp + "SpikeHeight", static_cast<int>(s.spikeHeight));
+        WriteFloat(ini, leftSection, lp + "SpikeMinBoost", s.spikeMinBoost);
+        WriteFloat(ini, leftSection, lp + "SpikeMaxBoost", s.spikeMaxBoost);
+        WriteFloat(ini, leftSection, lp + "SpikeMinTarget", s.spikeMinTarget);
+        WriteFloat(ini, leftSection, lp + "SpikeMaxTarget", s.spikeMaxTarget);
+        WriteFloat(ini, leftSection, lp + "SpikeMinDuration", s.spikeMinDuration);
+        WriteFloat(ini, leftSection, lp + "SpikeMaxDuration", s.spikeMaxDuration);
+        WriteFloat(ini, leftSection, lp + "SpikeRamp", s.spikeRamp);
+        WriteFloat(ini, leftSection, lp + "SpikeMinEvery", s.spikeMinEvery);
+        WriteFloat(ini, leftSection, lp + "SpikeMaxEvery", s.spikeMaxEvery);
+        WriteFloat(ini, leftSection, lp + "SpikeCooldown", s.spikeCooldown);
+        WriteInt(ini, leftSection, lp + "SpikeRandom", s.spikeRandom);
+        WriteInt(ini, leftSection, lp + "SpikesOnPlayers", s.spikesOnPlayers);
+        WriteInt(ini, leftSection, lp + "SpikeOpener", s.spikeOpener);
+        WriteInt(ini, leftSection, lp + "SpikeHitSync", s.spikeHitSync);
+        WriteInt(ini, leftSection, lp + "SpikeCounter", s.spikeCounter);
+        WriteFloat(ini, leftSection, lp + "SpikeSyncOffset", s.spikeSyncOffset);
+        WriteInt(ini, leftSection, lp + "Jitter", s.jitter);
+        WriteFloat(ini, leftSection, lp + "JitterStrength", s.jitterStrength);
+        WriteInt(ini, leftSection, lp + "Inventory", s.inventory);
+        WriteFloat(ini, leftSection, lp + "InventoryMinCps", s.inventoryMinCps);
+        WriteFloat(ini, leftSection, lp + "InventoryMaxCps", s.inventoryMaxCps);
+        WriteInt(ini, leftSection, lp + "AllowBreakingBlocks", s.allowBreakingBlocks);
+        WriteInt(ini, leftSection, lp + "ItemMask", s.leftItemMask);
 
-        WriteInt(ini, R, rp + "Enabled", s.rightEnabled);
-        WriteFloat(ini, R, rp + "MinCps", s.rightMinCps);
-        WriteFloat(ini, R, rp + "MaxCps", s.rightMaxCps);
-        WriteFloat(ini, R, rp + "RodMinCps", s.rodMinCps);
-        WriteFloat(ini, R, rp + "RodMaxCps", s.rodMaxCps);
-        WriteInt(ini, R, rp + "ItemMask", s.rightItemMask);
+        WriteInt(ini, rightSection, rp + "Enabled", s.rightEnabled);
+        WriteFloat(ini, rightSection, rp + "MinCps", s.rightMinCps);
+        WriteFloat(ini, rightSection, rp + "MaxCps", s.rightMaxCps);
+        WriteFloat(ini, rightSection, rp + "RodMinCps", s.rodMinCps);
+        WriteFloat(ini, rightSection, rp + "RodMaxCps", s.rodMaxCps);
+        WriteInt(ini, rightSection, rp + "ItemMask", s.rightItemMask);
     }
 
     void LoadProfiles(const Ini& ini) {
-        const Settings defaults;
+        const Settings                 defaults;
         std::vector<profiles::Profile> list;
         for (int i = 0; i < profiles::kMaxProfiles; ++i) {
             const std::string name = profiles::CleanName(Printable(ReadText(ini, ProfileSection(i), "Name")));
@@ -210,8 +213,8 @@ namespace {
     }
 
     void SaveProfiles(Ini& ini) {
-        int active = profiles::kNone;
-        const std::vector<profiles::Profile> list = profiles::Snapshot(active);
+        int                                  active = profiles::kNone;
+        const std::vector<profiles::Profile> list   = profiles::Snapshot(active);
 
         WriteInt(ini, "Profiles", "Key", state::profileKey);
         WriteInt(ini, "Profiles", "Active", active + 1);
@@ -225,7 +228,7 @@ namespace {
 
 namespace config {
     void Load() {
-        const Ini ini(platform::ConfigPath());
+        const Ini      ini(platform::ConfigPath());
         const Settings d;
 
         state::leftKey    = ReadInt(ini, "Left", "Key", 0, 0, 0xFE);
@@ -239,7 +242,7 @@ namespace config {
     }
 
     void Save() {
-        Ini ini(platform::ConfigPath());
+        Ini            ini(platform::ConfigPath());
         const Settings s = state::GetSettings();
 
         ini.RemoveSection("General");

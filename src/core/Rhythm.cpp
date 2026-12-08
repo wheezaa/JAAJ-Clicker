@@ -19,9 +19,7 @@ namespace {
         return std::uniform_real_distribution<double>(lo, std::max(lo, hi))(rng);
     }
 
-    double Shortest() {
-        return 1000.0 / limits::kMaxCps;
-    }
+    double Shortest() { return 1000.0 / limits::kMaxCps; }
 }
 
 RhythmParams RangeParams(float minCps, float maxCps) {
@@ -36,7 +34,7 @@ RhythmParams ColumnParams(const Settings& s, bool left) {
 
     RhythmParams p = RangeParams(s.leftMinCps, s.leftMaxCps);
     SpikeConfig& c = p.spikes;
-    c.enabled = s.leftSpikes;
+    c.enabled      = s.leftSpikes;
     if (s.spikeHeight == SpikeHeight::AboveMax) {
         c.minCps = p.maxCps + std::min(s.spikeMinBoost, s.spikeMaxBoost);
         c.maxCps = p.maxCps + std::max(s.spikeMinBoost, s.spikeMaxBoost);
@@ -61,9 +59,7 @@ RhythmParams ColumnParams(const Settings& s, bool left) {
     return p;
 }
 
-double Rhythm::Burst::EndMs() const {
-    return startMs + 2.0 * rampMs + holdMs;
-}
+double Rhythm::Burst::EndMs() const { return startMs + 2.0 * rampMs + holdMs; }
 
 double Rhythm::Burst::Level(double timeMs) const {
     const double t = timeMs - startMs;
@@ -102,38 +98,47 @@ void Rhythm::ScheduleSync(const SpikeConfig& c, double hurtAtMs, double nowMs, d
     syncEndMs_   = opensAt + kSyncTailMs;
 }
 
-void Rhythm::Observe(const RhythmParams& p, const CombatView& combat, double nowMs, double latencyMs, bool active,
-                     std::mt19937& rng) {
-    const SpikeConfig& c  = p.spikes;
-    const double       dt = lastObserveMs_ < 0.0 ? 0.0 : std::clamp(nowMs - lastObserveMs_, 0.0, kMaxObserveStepMs);
-    lastObserveMs_ = nowMs;
+Rhythm::CombatEvents Rhythm::TrackCombat(const CombatView& combat, double nowMs) {
+    CombatEvents events;
+    const bool   sameTarget = synced_ && combat.targetId == targetId_ && combat.targetId != kNoTarget;
+    events.targetHurt       = sameTarget && combat.targetHurts != targetHurts_;
+    events.selfHurt         = synced_ && combat.selfHurts != selfHurts_;
+    synced_                 = true;
+    targetId_               = combat.targetId;
+    targetHurts_            = combat.targetHurts;
+    selfHurts_              = combat.selfHurts;
 
-    const bool sameTarget    = synced_ && combat.targetId == targetId_ && combat.targetId != kNoTarget;
-    const bool newTargetHurt = sameTarget && combat.targetHurts != targetHurts_;
-    const bool newSelfHurt   = synced_ && combat.selfHurts != selfHurts_;
-    synced_      = true;
-    targetId_    = combat.targetId;
-    targetHurts_ = combat.targetHurts;
-    selfHurts_   = combat.selfHurts;
-
-    const bool reachedPlayer = combat.onPlayer && !onPlayer_ && nowMs - leftPlayerAtMs_ >= kOpenerRearmMs;
+    events.reachedPlayer = combat.onPlayer && !onPlayer_ && nowMs - leftPlayerAtMs_ >= kOpenerRearmMs;
     if (!combat.onPlayer && onPlayer_) leftPlayerAtMs_ = nowMs;
     onPlayer_ = combat.onPlayer;
+    return events;
+}
 
-    if (!c.enabled || !active) {
-        Clear();
-        return;
-    }
-    burstTopCps_ = c.maxCps;
+void Rhythm::ExpireWindows(double nowMs) {
     if (burst_ && nowMs > burst_->EndMs()) burst_.reset();
     if (syncEndMs_ >= 0.0 && nowMs > syncEndMs_) {
         syncStartMs_ = -1.0;
         syncEndMs_   = -1.0;
     }
+}
 
-    if (newTargetHurt && c.hitSync) ScheduleSync(c, combat.targetHurtAtMs, nowMs, latencyMs);
-    if (newSelfHurt && c.counter) TryStart(c, nowMs, rng);
-    if (reachedPlayer && c.opener) TryStart(c, nowMs, rng);
+void Rhythm::Observe(const RhythmParams& p, const CombatView& combat, double nowMs, double latencyMs, bool active,
+                     std::mt19937& rng) {
+    const SpikeConfig& c  = p.spikes;
+    const double       dt = lastObserveMs_ < 0.0 ? 0.0 : std::clamp(nowMs - lastObserveMs_, 0.0, kMaxObserveStepMs);
+    lastObserveMs_        = nowMs;
+
+    const CombatEvents events = TrackCombat(combat, nowMs);
+    if (!c.enabled || !active) {
+        Clear();
+        return;
+    }
+    burstTopCps_ = c.maxCps;
+    ExpireWindows(nowMs);
+
+    if (events.targetHurt && c.hitSync) ScheduleSync(c, combat.targetHurtAtMs, nowMs, latencyMs);
+    if (events.selfHurt && c.counter) TryStart(c, nowMs, rng);
+    if (events.reachedPlayer && c.opener) TryStart(c, nowMs, rng);
 
     if (c.random && (combat.onPlayer || !c.randomOnPlayers)) {
         if (randomDueMs_ < 0.0) PickRandomDue(c, rng);
@@ -148,7 +153,7 @@ double Rhythm::PullForward(double nextMs) const {
         pulled = std::min(pulled, std::max(syncStartMs_, lastClickMs_ + Shortest()));
     if (burst_ && burst_->rampMs <= 0.0 && burst_->startMs > lastClickMs_) {
         const double earliest = lastClickMs_ + 1000.0 / std::max(burstTopCps_, 1.0);
-        pulled = std::min(pulled, std::max(earliest, burst_->startMs));
+        pulled                = std::min(pulled, std::max(earliest, burst_->startMs));
     }
     return pulled;
 }
@@ -160,13 +165,17 @@ Beat Rhythm::Next(const RhythmParams& p, double nowMs, std::mt19937& rng) {
     bool               spike  = false;
 
     if (c.enabled) {
-        const bool   inSync = syncStartMs_ >= 0.0 && nowMs >= syncStartMs_ - 1.0 && nowMs <= syncEndMs_;
-        const double level  = inSync ? 1.0 : (burst_ ? burst_->Level(nowMs) : 0.0);
+        const bool inSync = syncStartMs_ >= 0.0 && nowMs >= syncStartMs_ - 1.0 && nowMs <= syncEndMs_;
+        double     level  = 0.0;
+        if (inSync)
+            level = 1.0;
+        else if (burst_)
+            level = burst_->Level(nowMs);
         if (level > 0.0) {
             double top = Uniform(c.minCps, c.maxCps, rng);
             if (inSync) top = std::max(top, kSyncMinCps);
-            top   = std::max(top, cps);
-            cps  += (top - cps) * level;
+            top = std::max(top, cps);
+            cps += (top - cps) * level;
             spike = true;
         }
     }
@@ -178,6 +187,6 @@ Beat Rhythm::Next(const RhythmParams& p, double nowMs, std::mt19937& rng) {
     return {interval, spike};
 }
 
-double Rhythm::HoldRatio(std::mt19937& rng) const {
+double Rhythm::HoldRatio(std::mt19937& rng) {
     return std::clamp(std::normal_distribution<double>(kHoldRatio, kHoldSpread)(rng), kMinHoldRatio, kMaxHoldRatio);
 }

@@ -19,14 +19,16 @@ public:
     void Stop();
 
 private:
-    void   Run(std::stop_token stop);
-    bool   IsLeft() const { return button_ == MouseButton::Left; }
-    bool   IsHeld() const;
-    bool   IsTesting() const;
-    bool   ShouldClick(const Settings& s, const GameView& view) const;
-    bool   HoldsForBlock(const Settings& s, const GameView& view) const;
+    class Loop;
+
+    void                        Run(const std::stop_token& stop);
+    bool                        IsLeft() const { return button_ == MouseButton::Left; }
+    bool                        IsHeld() const;
+    bool                        IsTesting() const;
+    bool                        ShouldClick(const Settings& s, const GameView& view) const;
+    bool                        HoldsForBlock(const Settings& s, const GameView& view) const;
     std::optional<RhythmParams> PlanClicks(const Settings& s, const GameView& view, bool testing) const;
-    void   PublishMeasuredCps(std::deque<double>& clicks) const;
+    void                        PublishMeasuredCps(std::deque<double>& clicks) const;
 
     MouseButton  button_;
     std::jthread thread_;

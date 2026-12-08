@@ -38,12 +38,12 @@ struct Settings {
     bool        allowBreakingBlocks = false;
     uint8_t     leftItemMask        = 0;
 
-    bool        rightEnabled        = false;
-    float       rightMinCps         = 14.0f;
-    float       rightMaxCps         = 18.0f;
-    float       rodMinCps           = 3.0f;
-    float       rodMaxCps           = 4.0f;
-    uint8_t     rightItemMask       = 0;
+    bool    rightEnabled  = false;
+    float   rightMinCps   = 14.0f;
+    float   rightMaxCps   = 18.0f;
+    float   rodMinCps     = 3.0f;
+    float   rodMaxCps     = 4.0f;
+    uint8_t rightItemMask = 0;
 
     bool operator==(const Settings&) const = default;
 };

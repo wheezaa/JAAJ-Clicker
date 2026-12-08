@@ -19,16 +19,13 @@ inline double NowMs() {
     return static_cast<double>(c.QuadPart) / ticksPerMs;
 }
 
-inline uint64_t TickMs() {
-    return GetTickCount64();
-}
+inline uint64_t TickMs() { return GetTickCount64(); }
 
 class PreciseTimer {
 public:
-    PreciseTimer() {
-        handle_ = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
-        if (!handle_)
-            handle_ = CreateWaitableTimerExW(nullptr, nullptr, 0, TIMER_ALL_ACCESS);
+    PreciseTimer()
+        : handle_(CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS)) {
+        if (!handle_) handle_ = CreateWaitableTimerExW(nullptr, nullptr, 0, TIMER_ALL_ACCESS);
     }
     ~PreciseTimer() {
         if (handle_) CloseHandle(handle_);
@@ -38,7 +35,10 @@ public:
 
     void SleepMs(double ms) const {
         if (ms <= 0.0) return;
-        if (!handle_) { Sleep(static_cast<DWORD>(ms)); return; }
+        if (!handle_) {
+            Sleep(static_cast<DWORD>(ms));
+            return;
+        }
 
         LARGE_INTEGER due;
         due.QuadPart = -static_cast<LONGLONG>(ms * 10000.0);
@@ -47,9 +47,7 @@ public:
         WaitForSingleObject(handle_, INFINITE);
     }
 
-    void SleepUntil(double deadlineMs) const {
-        SleepMs(deadlineMs - NowMs());
-    }
+    void SleepUntil(double deadlineMs) const { SleepMs(deadlineMs - NowMs()); }
 
 private:
     HANDLE handle_ = nullptr;
@@ -65,9 +63,7 @@ inline double NowMs() {
     return static_cast<double>(now.tv_sec) * 1000.0 + static_cast<double>(now.tv_nsec) / 1e6;
 }
 
-inline uint64_t TickMs() {
-    return static_cast<uint64_t>(NowMs());
-}
+inline uint64_t TickMs() { return static_cast<uint64_t>(NowMs()); }
 
 class PreciseTimer {
 public:
@@ -91,7 +87,7 @@ private:
     static timespec ToTimespec(double ms) {
         if (ms < 0.0) ms = 0.0;
         const auto ns = static_cast<int64_t>(ms * 1e6);
-        timespec ts{};
+        timespec   ts{};
         ts.tv_sec  = static_cast<time_t>(ns / 1000000000);
         ts.tv_nsec = static_cast<long>(ns % 1000000000);
         return ts;

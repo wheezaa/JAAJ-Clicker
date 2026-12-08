@@ -14,8 +14,8 @@ namespace embedded {
 }
 
 namespace resources {
-    Bytes Logo()         { return {embedded::kLogo, embedded::kLogoSize}; }
-    Bytes FontMedium()   { return {embedded::kFontMedium, embedded::kFontMediumSize}; }
+    Bytes Logo() { return {embedded::kLogo, embedded::kLogoSize}; }
+    Bytes FontMedium() { return {embedded::kFontMedium, embedded::kFontMediumSize}; }
     Bytes FontSemibold() { return {embedded::kFontSemibold, embedded::kFontSemiboldSize}; }
-    Bytes Payload()      { return {embedded::kPayload, embedded::kPayloadSize}; }
+    Bytes Payload() { return {embedded::kPayload, embedded::kPayloadSize}; }
 }

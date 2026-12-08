@@ -11,10 +11,10 @@ namespace config {
         explicit Ini(std::filesystem::path path);
 
         [[nodiscard]] std::optional<std::string> Get(std::string_view section, std::string_view key) const;
-        void Set(std::string_view section, std::string_view key, std::string value);
-        void Remove(std::string_view section, std::string_view key);
-        void RemoveSection(std::string_view section);
-        bool Save() const;
+        void                                     Set(std::string_view section, std::string_view key, std::string value);
+        void                                     Remove(std::string_view section, std::string_view key);
+        void                                     RemoveSection(std::string_view section);
+        bool                                     Save() const;
 
     private:
         struct Entry {

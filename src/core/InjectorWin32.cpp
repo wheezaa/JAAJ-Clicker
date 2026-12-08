@@ -23,7 +23,7 @@ namespace {
 
     std::wstring PayloadPath(Bytes payload) {
         uint32_t hash = 2166136261u;
-        for (unsigned char b : payload) hash = (hash ^ b) * 16777619u;
+        for (const unsigned char b : payload) hash = (hash ^ b) * 16777619u;
 
         const std::filesystem::path cache = platform::CacheDirectory();
         if (cache.empty()) return {};
@@ -44,15 +44,16 @@ namespace {
         LARGE_INTEGER size{};
         if (!GetFileSizeEx(file, &size) || size.QuadPart != static_cast<LONGLONG>(payload.size())) return false;
         std::vector<unsigned char> content(payload.size());
-        DWORD read = 0;
+        DWORD                      read = 0;
         return ReadFile(file, content.data(), static_cast<DWORD>(content.size()), &read, nullptr) &&
                read == content.size() && std::ranges::equal(content, payload);
     }
 
     bool WritePayload(const std::wstring& path, Bytes payload) {
-        UniqueHandle file(CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr));
+        UniqueHandle file(
+            CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr));
         if (!file) return false;
-        DWORD written = 0;
+        DWORD      written = 0;
         const bool ok = WriteFile(file.Get(), payload.data(), static_cast<DWORD>(payload.size()), &written, nullptr) &&
                         written == payload.size();
         file.Reset();
@@ -70,12 +71,13 @@ namespace {
 
     bool LoadInto(DWORD pid, const std::wstring& dll) {
         const UniqueHandle process(OpenProcess(PROCESS_CREATE_THREAD | PROCESS_QUERY_LIMITED_INFORMATION |
-                                               PROCESS_VM_OPERATION | PROCESS_VM_READ | PROCESS_VM_WRITE, FALSE, pid));
+                                                   PROCESS_VM_OPERATION | PROCESS_VM_READ | PROCESS_VM_WRITE,
+                                               FALSE, pid));
         if (!process) return false;
 
-        BOOL wow64 = TRUE;
-        const auto loadLibrary = reinterpret_cast<LPTHREAD_START_ROUTINE>(
-            reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "LoadLibraryW")));
+        BOOL       wow64 = TRUE;
+        const auto loadLibrary =
+            reinterpret_cast<LPTHREAD_START_ROUTINE>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "LoadLibraryW"));
         const SIZE_T bytes  = (dll.size() + 1) * sizeof(wchar_t);
         void*        remote = nullptr;
         bool         ok     = loadLibrary && IsWow64Process(process.Get(), &wow64) && !wow64;
@@ -87,8 +89,8 @@ namespace {
         if (ok) {
             const UniqueHandle thread(CreateRemoteThread(process.Get(), nullptr, 0, loadLibrary, remote, 0, nullptr));
             DWORD              module = 0;
-            finished = !thread || WaitForSingleObject(thread.Get(), kLoadTimeoutMs) == WAIT_OBJECT_0;
-            ok = thread && finished && GetExitCodeThread(thread.Get(), &module) && module != 0;
+            finished                  = !thread || WaitForSingleObject(thread.Get(), kLoadTimeoutMs) == WAIT_OBJECT_0;
+            ok                        = thread && finished && GetExitCodeThread(thread.Get(), &module) && module != 0;
         }
 
         if (remote && finished) VirtualFreeEx(process.Get(), remote, 0, MEM_RELEASE);

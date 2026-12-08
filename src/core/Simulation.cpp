@@ -70,8 +70,8 @@ SimulatedFight SimulateFight(const RhythmParams& p, double latencyMs, double dur
         rhythm.Observe(p, combat, t, latencyMs, true, rng);
         if (next < 0.0) {
             const Beat first = rhythm.Next(p, t, rng);
-            next     = t + first.intervalMs;
-            gapSpike = first.spike;
+            next             = t + first.intervalMs;
+            gapSpike         = first.spike;
             continue;
         }
         next = std::max(t, rhythm.PullForward(next));

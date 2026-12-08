@@ -30,16 +30,16 @@ namespace {
     std::vector<float> Premultiply(const logo::Image& image) {
         std::vector<float> out(image.rgba.size());
         for (size_t i = 0; i < image.rgba.size(); i += kChannels) {
-            const float alpha = image.rgba[i + 3] / 255.0f;
-            for (size_t c = 0; c < 3; ++c) out[i + c] = image.rgba[i + c] * alpha;
-            out[i + 3] = image.rgba[i + 3];
+            const float alpha = static_cast<float>(image.rgba[i + 3]) / 255.0f;
+            for (size_t c = 0; c < 3; ++c) out[i + c] = static_cast<float>(image.rgba[i + c]) * alpha;
+            out[i + 3] = static_cast<float>(image.rgba[i + 3]);
         }
         return out;
     }
 
     std::vector<float> ShrinkWidth(const std::vector<float>& src, int srcWidth, int height, int dstWidth) {
         std::vector<float> dst(static_cast<size_t>(dstWidth) * static_cast<size_t>(height) * kChannels, 0.0f);
-        const double ratio = static_cast<double>(srcWidth) / dstWidth;
+        const double       ratio = static_cast<double>(srcWidth) / dstWidth;
         for (int x = 0; x < dstWidth; ++x) {
             const double start = x * ratio;
             const double end   = start + ratio;
@@ -55,7 +55,7 @@ namespace {
 
     std::vector<float> ShrinkHeight(const std::vector<float>& src, int width, int srcHeight, int dstHeight) {
         std::vector<float> dst(static_cast<size_t>(width) * static_cast<size_t>(dstHeight) * kChannels, 0.0f);
-        const double ratio = static_cast<double>(srcHeight) / dstHeight;
+        const double       ratio = static_cast<double>(srcHeight) / dstHeight;
         for (int y = 0; y < dstHeight; ++y) {
             const double start = y * ratio;
             const double end   = start + ratio;
@@ -69,17 +69,18 @@ namespace {
         return dst;
     }
 
-    unsigned char ToByte(float value) {
-        return static_cast<unsigned char>(std::clamp(std::lround(value), 0L, 255L));
-    }
+    unsigned char ToByte(float value) { return static_cast<unsigned char>(std::clamp(std::lround(value), 0L, 255L)); }
 }
 
 namespace logo {
     std::optional<Image> Decode() {
         const resources::Bytes data = resources::Logo();
         if (data.empty()) return std::nullopt;
-        int      width = 0, height = 0, channels = 0;
-        stbi_uc* pixels = stbi_load_from_memory(data.data(), static_cast<int>(data.size()), &width, &height, &channels, kChannels);
+        int      width    = 0;
+        int      height   = 0;
+        int      channels = 0;
+        stbi_uc* pixels =
+            stbi_load_from_memory(data.data(), static_cast<int>(data.size()), &width, &height, &channels, kChannels);
         if (!pixels) return std::nullopt;
         Image image;
         image.width  = width;
@@ -91,7 +92,8 @@ namespace logo {
 
     Image Downscale(const Image& image, int height) {
         if (height <= 0 || height >= image.height) return image;
-        const int width = std::max(1, static_cast<int>(std::lround(static_cast<double>(image.width) * height / image.height)));
+        const int width =
+            std::max(1, static_cast<int>(std::lround(static_cast<double>(image.width) * height / image.height)));
 
         const std::vector<float> narrow = ShrinkWidth(Premultiply(image), image.width, image.height, width);
         const std::vector<float> small  = ShrinkHeight(narrow, width, image.height, height);
@@ -102,8 +104,7 @@ namespace logo {
         out.rgba.resize(small.size());
         for (size_t i = 0; i < small.size(); i += kChannels) {
             const float alpha = small[i + 3];
-            for (size_t c = 0; c < 3; ++c)
-                out.rgba[i + c] = alpha > 0.0f ? ToByte(small[i + c] * 255.0f / alpha) : 0;
+            for (size_t c = 0; c < 3; ++c) out.rgba[i + c] = alpha > 0.0f ? ToByte(small[i + c] * 255.0f / alpha) : 0;
             out.rgba[i + 3] = ToByte(alpha);
         }
         return out;

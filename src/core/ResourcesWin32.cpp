@@ -6,8 +6,8 @@
 
 namespace {
     resources::Bytes Load(int id) {
-        HRSRC res = FindResourceW(nullptr, MAKEINTRESOURCEW(id), RT_RCDATA);
-        HGLOBAL mem = res ? LoadResource(nullptr, res) : nullptr;
+        HRSRC       res  = FindResourceW(nullptr, MAKEINTRESOURCEW(id), RT_RCDATA);
+        HGLOBAL     mem  = res ? LoadResource(nullptr, res) : nullptr;
         const auto* data = mem ? static_cast<const unsigned char*>(LockResource(mem)) : nullptr;
         const DWORD size = res ? SizeofResource(nullptr, res) : 0;
         if (!data || size == 0) return {};
@@ -16,8 +16,8 @@ namespace {
 }
 
 namespace resources {
-    Bytes Logo()         { return Load(IDR_LOGO); }
-    Bytes FontMedium()   { return Load(IDR_FONT_MEDIUM); }
+    Bytes Logo() { return Load(IDR_LOGO); }
+    Bytes FontMedium() { return Load(IDR_FONT_MEDIUM); }
     Bytes FontSemibold() { return Load(IDR_FONT_SEMIBOLD); }
-    Bytes Payload()      { return Load(IDR_PAYLOAD); }
+    Bytes Payload() { return Load(IDR_PAYLOAD); }
 }

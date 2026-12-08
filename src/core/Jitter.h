@@ -8,6 +8,6 @@ public:
 
 private:
     static void Move(int dx, int dy);
-    int x_ = 0;
-    int y_ = 0;
+    int         x_ = 0;
+    int         y_ = 0;
 };

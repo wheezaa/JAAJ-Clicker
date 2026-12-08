@@ -19,7 +19,7 @@ namespace {
 }
 
 void Clicker::Start() {
-    thread_ = std::jthread([this](std::stop_token stop) { Run(stop); });
+    thread_ = std::jthread([this](const std::stop_token& stop) { Run(stop); });
 }
 
 void Clicker::Stop() {
@@ -69,109 +69,160 @@ void Clicker::PublishMeasuredCps(std::deque<double>& clicks) const {
 
     float cps = 0.0f;
     if (clicks.size() >= 2 && clicks.back() > clicks.front())
-        cps = static_cast<float>((clicks.size() - 1) * 1000.0 / (clicks.back() - clicks.front()));
+        cps = static_cast<float>(static_cast<double>(clicks.size() - 1) * 1000.0 / (clicks.back() - clicks.front()));
     (IsLeft() ? state::leftMeasuredCps : state::rightMeasuredCps) = cps;
 }
 
-void Clicker::Run(std::stop_token stop) {
-    platform::PrioritizeCurrentThread();
-
-    PreciseTimer                  timer;
-    std::mt19937                  rng{std::random_device{}()};
-    Rhythm                        rhythm;
-    Jitter                        jitter;
-    std::optional<FightTracker>   tracker;
-    std::optional<FightSimulator> simulator;
-    std::deque<double>            recentClicks;
-    bool                          clicking  = false;
-    bool                          holding   = false;
-    bool                          gapSpike  = false;
-    double                        next      = 0.0;
-    double                        stoppedAt = -1e9;
-    if (IsLeft()) tracker.emplace();
-
-    while (state::running && !stop.stop_requested()) {
-        PublishMeasuredCps(recentClicks);
-        const Settings s       = state::GetSettings();
-        const bool     testing = IsTesting();
-        const double   latency = tracker ? tracker->LatencyMs() : 0.0;
-        if (!testing) simulator.reset();
-        else if (!simulator) simulator.emplace(latency, rng());
-
-        const platform::GameWindow game   = testing ? platform::GameWindow{} : GetMinecraftWindow();
-        const GameView             view   = game ? ObserveGame(game) : GameView{};
-        CombatView                 combat = view.combat;
-        if (simulator) simulator->Update(NowMs(), combat);
-        else if (tracker) tracker->Observe(combat, NowMs());
-
-        const std::optional<RhythmParams> plan = (testing || game) ? PlanClicks(s, view, testing) : std::nullopt;
-        rhythm.Observe(plan ? *plan : ColumnParams(s, IsLeft()), combat, NowMs(), latency, plan.has_value(), rng);
-
-        if (!plan) {
-            holding = false;
-            if (clicking) {
-                clicking  = false;
-                stoppedAt = NowMs();
-                jitter.Reset();
-            }
-            timer.SleepMs(kIdlePollMs);
-            continue;
-        }
-
-        if (!testing && HoldsForBlock(s, view)) {
-            if (clicking) {
-                clicking = false;
-                jitter.Reset();
-            }
-            if (!holding) {
-                platform::PostClick(game, IsLeft(), true);
-                holding = true;
-            }
-            stoppedAt = NowMs();
-            timer.SleepMs(kIdlePollMs);
-            continue;
-        }
-        holding = false;
-
-        if (!clicking) {
-            clicking = true;
-            const double now = NowMs();
-            if (now - stoppedAt < kResumeGraceMs) {
-                next = std::max(next, now);
-            } else {
-                const Beat first = rhythm.Next(*plan, now, rng);
-                next     = now + first.intervalMs;
-                gapSpike = first.spike;
-            }
-            continue;
-        }
-
-        const double now = NowMs();
-        next = std::max(now, rhythm.PullForward(next));
-        if (now < next) {
-            timer.SleepUntil(std::min(next, now + kSliceMs));
-            continue;
-        }
-
-        if (!testing && IsLeft() && s.jitter && view.inGame)
-            jitter.Step(s.jitterStrength, rng);
-
-        const Beat   beat = rhythm.Next(*plan, next, rng);
-        const double hold = beat.intervalMs * rhythm.HoldRatio(rng);
-        if (!testing) platform::PostClick(game, IsLeft(), true);
-        const double pressedAt = NowMs();
-        recentClicks.push_back(pressedAt);
-        state::RecordClick(IsLeft(), {pressedAt, gapSpike});
-        if (simulator) {
-            if (simulator->OnClick(pressedAt) && IsLeft()) state::RecordHit(pressedAt);
-        } else if (tracker) {
-            tracker->OnClick(combat, pressedAt);
-        }
-        gapSpike = beat.spike;
-        timer.SleepUntil(next + hold);
-        if (!testing) platform::PostClick(game, IsLeft(), false);
-
-        next += beat.intervalMs;
-        if (next < NowMs()) next = NowMs();
+class Clicker::Loop {
+public:
+    explicit Loop(const Clicker& clicker) : clicker_(clicker) {
+        if (clicker_.IsLeft()) tracker_.emplace();
     }
+
+    void Tick();
+
+private:
+    struct Frame {
+        Settings                    settings;
+        bool                        testing = false;
+        platform::GameWindow        game;
+        GameView                    view;
+        CombatView                  combat;
+        std::optional<RhythmParams> plan;
+    };
+
+    Frame Observe();
+    void  Idle();
+    void  StopClicking();
+    void  HoldForBlock(const Frame& frame);
+    void  Resume(const RhythmParams& plan);
+    void  Click(const Frame& frame);
+
+    const Clicker&                clicker_;
+    PreciseTimer                  timer_;
+    std::mt19937                  rng_{std::random_device{}()};
+    Rhythm                        rhythm_;
+    Jitter                        jitter_;
+    std::optional<FightTracker>   tracker_;
+    std::optional<FightSimulator> simulator_;
+    std::deque<double>            recentClicks_;
+    bool                          clicking_  = false;
+    bool                          holding_   = false;
+    bool                          gapSpike_  = false;
+    double                        next_      = 0.0;
+    double                        stoppedAt_ = -1e9;
+};
+
+Clicker::Loop::Frame Clicker::Loop::Observe() {
+    clicker_.PublishMeasuredCps(recentClicks_);
+    Frame frame;
+    frame.settings       = state::GetSettings();
+    frame.testing        = clicker_.IsTesting();
+    const double latency = tracker_ ? tracker_->LatencyMs() : 0.0;
+    if (!frame.testing)
+        simulator_.reset();
+    else if (!simulator_)
+        simulator_.emplace(latency, rng_());
+
+    if (!frame.testing) frame.game = GetMinecraftWindow();
+    if (frame.game) frame.view = ObserveGame(frame.game);
+    frame.combat = frame.view.combat;
+    if (simulator_)
+        simulator_->Update(NowMs(), frame.combat);
+    else if (tracker_)
+        tracker_->Observe(frame.combat, NowMs());
+
+    if (frame.testing || frame.game) frame.plan = clicker_.PlanClicks(frame.settings, frame.view, frame.testing);
+    const RhythmParams params = frame.plan ? *frame.plan : ColumnParams(frame.settings, clicker_.IsLeft());
+    rhythm_.Observe(params, frame.combat, NowMs(), latency, frame.plan.has_value(), rng_);
+    return frame;
+}
+
+void Clicker::Loop::Tick() {
+    const Frame frame = Observe();
+    if (!frame.plan) {
+        Idle();
+        return;
+    }
+    if (!frame.testing && clicker_.HoldsForBlock(frame.settings, frame.view)) {
+        HoldForBlock(frame);
+        return;
+    }
+    holding_ = false;
+    if (!clicking_) {
+        Resume(*frame.plan);
+        return;
+    }
+
+    const double now = NowMs();
+    next_            = std::max(now, rhythm_.PullForward(next_));
+    if (now < next_) {
+        timer_.SleepUntil(std::min(next_, now + kSliceMs));
+        return;
+    }
+    Click(frame);
+}
+
+void Clicker::Loop::Idle() {
+    holding_ = false;
+    if (clicking_) {
+        StopClicking();
+        stoppedAt_ = NowMs();
+    }
+    timer_.SleepMs(kIdlePollMs);
+}
+
+void Clicker::Loop::StopClicking() {
+    clicking_ = false;
+    jitter_.Reset();
+}
+
+void Clicker::Loop::HoldForBlock(const Frame& frame) {
+    if (clicking_) StopClicking();
+    if (!holding_) {
+        platform::PostClick(frame.game, clicker_.IsLeft(), true);
+        holding_ = true;
+    }
+    stoppedAt_ = NowMs();
+    timer_.SleepMs(kIdlePollMs);
+}
+
+void Clicker::Loop::Resume(const RhythmParams& plan) {
+    clicking_        = true;
+    const double now = NowMs();
+    if (now - stoppedAt_ < kResumeGraceMs) {
+        next_ = std::max(next_, now);
+        return;
+    }
+    const Beat first = rhythm_.Next(plan, now, rng_);
+    next_            = now + first.intervalMs;
+    gapSpike_        = first.spike;
+}
+
+void Clicker::Loop::Click(const Frame& frame) {
+    const bool      left = clicker_.IsLeft();
+    const Settings& s    = frame.settings;
+    if (!frame.testing && left && s.jitter && frame.view.inGame) jitter_.Step(s.jitterStrength, rng_);
+
+    const Beat   beat = rhythm_.Next(*frame.plan, next_, rng_);
+    const double hold = beat.intervalMs * Rhythm::HoldRatio(rng_);
+    if (!frame.testing) platform::PostClick(frame.game, left, true);
+    const double pressedAt = NowMs();
+    recentClicks_.push_back(pressedAt);
+    state::RecordClick(left, {pressedAt, gapSpike_});
+    if (simulator_) {
+        if (simulator_->OnClick(pressedAt) && left) state::RecordHit(pressedAt);
+    } else if (tracker_) {
+        tracker_->OnClick(frame.combat, pressedAt);
+    }
+    gapSpike_ = beat.spike;
+    timer_.SleepUntil(next_ + hold);
+    if (!frame.testing) platform::PostClick(frame.game, left, false);
+    next_ = std::max(next_ + beat.intervalMs, NowMs());
+}
+
+void Clicker::Run(const std::stop_token& stop) {
+    platform::PrioritizeCurrentThread();
+    Loop loop(*this);
+    while (state::running && !stop.stop_requested()) loop.Tick();
 }

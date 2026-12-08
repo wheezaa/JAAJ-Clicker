@@ -1,4 +1,5 @@
 #include <cstdio>
+#include <exception>
 #include <optional>
 #include <string>
 
@@ -42,11 +43,11 @@ namespace {
 
     void CodeRoundTrips() {
         profiles::Profile profile;
-        profile.name                   = "Round trip";
-        profile.settings.leftMinCps    = 12.5f;
-        profile.settings.rodMaxCps     = 5.5f;
-        profile.settings.spikeHitSync  = false;
-        profile.settings.rightItemMask = 4;
+        profile.name                                = "Round trip";
+        profile.settings.leftMinCps                 = 12.5f;
+        profile.settings.rodMaxCps                  = 5.5f;
+        profile.settings.spikeHitSync               = false;
+        profile.settings.rightItemMask              = 4;
         const std::optional<profiles::Profile> back = profilecode::Decode(profilecode::Encode(profile));
         Check(back && back->name == profile.name, "round trip name");
         Check(back && back->settings.leftMinCps == 12.5f && back->settings.rodMaxCps == 5.5f, "round trip values");
@@ -68,25 +69,30 @@ namespace {
     }
 
     void HitResetLandsEveryReset() {
-        RhythmParams plain = RangeParams(10.0f, 14.0f);
-        RhythmParams synced = plain;
-        synced.spikes.enabled = true;
-        synced.spikes.minCps  = 17.0;
-        synced.spikes.maxCps  = 20.0;
-        synced.spikes.random  = false;
-        synced.spikes.opener  = false;
-        synced.spikes.counter = false;
-        synced.spikes.hitSync = true;
+        const RhythmParams plain  = RangeParams(10.0f, 14.0f);
+        RhythmParams       synced = plain;
+        synced.spikes.enabled     = true;
+        synced.spikes.minCps      = 17.0;
+        synced.spikes.maxCps      = 20.0;
+        synced.spikes.random      = false;
+        synced.spikes.opener      = false;
+        synced.spikes.counter     = false;
+        synced.spikes.hitSync     = true;
         Check(HitsPerSecond(synced) >= 1.99, "hit reset reaches 2 hits per second");
         Check(HitsPerSecond(plain) < 1.99, "without spikes the simulator misses some resets");
     }
 }
 
 int main() {
-    GoldenCodeStillDecodes();
-    CodeRoundTrips();
-    BrokenCodesAreRefused();
-    HitResetLandsEveryReset();
+    try {
+        GoldenCodeStillDecodes();
+        CodeRoundTrips();
+        BrokenCodesAreRefused();
+        HitResetLandsEveryReset();
+    } catch (const std::exception& error) {
+        std::printf("FAIL: unexpected exception: %s\n", error.what());
+        return 1;
+    }
     if (g_failures == 0) std::printf("All tests passed\n");
     return g_failures == 0 ? 0 : 1;
 }

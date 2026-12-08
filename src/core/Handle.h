@@ -23,7 +23,7 @@ public:
     UniqueHandle& operator=(const UniqueHandle&) = delete;
 
     [[nodiscard]] HANDLE Get() const { return handle_; }
-    explicit operator bool() const { return handle_ != nullptr; }
+    explicit             operator bool() const { return handle_ != nullptr; }
 
     void Reset() {
         if (handle_) CloseHandle(std::exchange(handle_, nullptr));
@@ -61,7 +61,7 @@ public:
     UniqueFd& operator=(const UniqueFd&) = delete;
 
     [[nodiscard]] int Get() const { return fd_; }
-    explicit operator bool() const { return fd_ >= 0; }
+    explicit          operator bool() const { return fd_ >= 0; }
 
     void Reset() {
         if (fd_ >= 0) close(std::exchange(fd_, -1));

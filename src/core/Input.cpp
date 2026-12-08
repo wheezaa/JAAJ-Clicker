@@ -25,10 +25,17 @@ namespace {
 
     void Bind(BindTarget target, int vk) {
         std::atomic<int>* mine = KeyFor(target);
-        if (!mine || vk == keys::kEscape) { state::binding = BindTarget::None; return; }
-        if (vk == keys::kDelete || vk == keys::kBackspace) { *mine = 0; state::binding = BindTarget::None; return; }
+        if (!mine || vk == keys::kEscape) {
+            state::binding = BindTarget::None;
+            return;
+        }
+        if (vk == keys::kDelete || vk == keys::kBackspace) {
+            *mine          = 0;
+            state::binding = BindTarget::None;
+            return;
+        }
 
-        for (BindTarget other : {BindTarget::Left, BindTarget::Right, BindTarget::Profile}) {
+        for (const BindTarget other : {BindTarget::Left, BindTarget::Right, BindTarget::Profile}) {
             if (std::atomic<int>* key = KeyFor(other); key != mine && *key == vk) {
                 state::bindRejected = other;
                 return;
@@ -41,13 +48,11 @@ namespace {
     void ToggleColumn(bool left) {
         state::UpdateSettings([left](Settings& s) {
             bool& column = left ? s.leftEnabled : s.rightEnabled;
-            column = !column;
+            column       = !column;
         });
     }
 
-    void NextProfile() {
-        profiles::ActivateNext();
-    }
+    void NextProfile() { profiles::ActivateNext(); }
 
     const char* PunctuationName(int vk) {
         switch (vk) {
@@ -69,28 +74,27 @@ namespace {
 }
 
 namespace input {
-    bool Start() {
-        return platform::StartInputHooks();
-    }
+    bool Start() { return platform::StartInputHooks(); }
 
-    void Stop() {
-        platform::StopInputHooks();
-    }
+    void Stop() { platform::StopInputHooks(); }
 
     void OnKeyDown(int vk) {
         if (vk <= 0 || vk > 255) return;
-        const bool repeat = g_keyDown[static_cast<size_t>(vk)];
+        const bool repeat                  = g_keyDown[static_cast<size_t>(vk)];
         g_keyDown[static_cast<size_t>(vk)] = true;
         if (repeat) return;
 
         const BindTarget target = state::binding;
-        if (target != BindTarget::None) { Bind(target, vk); return; }
+        if (target != BindTarget::None) {
+            Bind(target, vk);
+            return;
+        }
 
         if (vk != state::leftKey && vk != state::rightKey && vk != state::profileKey) return;
         if (IsMinecraftMenuOpen()) return;
 
-        if (vk == state::leftKey)    ToggleColumn(true);
-        if (vk == state::rightKey)   ToggleColumn(false);
+        if (vk == state::leftKey) ToggleColumn(true);
+        if (vk == state::rightKey) ToggleColumn(false);
         if (vk == state::profileKey) NextProfile();
     }
 
@@ -98,9 +102,7 @@ namespace input {
         if (vk > 0 && vk <= 255) g_keyDown[static_cast<size_t>(vk)] = false;
     }
 
-    void OnButton(bool left, bool down) {
-        (left ? state::leftHeld : state::rightHeld) = down;
-    }
+    void OnButton(bool left, bool down) { (left ? state::leftHeld : state::rightHeld) = down; }
 
     void ResetHeld() {
         state::leftHeld  = false;
@@ -111,7 +113,7 @@ namespace input {
     std::string KeyName(int vk) {
         if (vk == 0) return "None";
         if (std::string label = platform::CharacterKeyLabel(vk); !label.empty()) return label;
-        if ((vk >= '0' && vk <= '9') || (vk >= 'A' && vk <= 'Z')) return std::string(1, static_cast<char>(vk));
+        if ((vk >= '0' && vk <= '9') || (vk >= 'A' && vk <= 'Z')) return {static_cast<char>(vk)};
         if (vk >= keys::kF1 && vk <= keys::kF24) return "F" + std::to_string(vk - keys::kF1 + 1);
         if (vk >= keys::kNumpad0 && vk <= keys::kNumpad9) return "Num " + std::to_string(vk - keys::kNumpad0);
 
@@ -130,44 +132,44 @@ namespace input {
         case keys::kRightControl: return "Right Ctrl";
 #ifdef __APPLE__
         case keys::kAlt:
-        case keys::kLeftAlt:      return "Left Option";
-        case keys::kRightAlt:     return "Right Option";
+        case keys::kLeftAlt:  return "Left Option";
+        case keys::kRightAlt: return "Right Option";
 #else
         case keys::kAlt:
-        case keys::kLeftAlt:      return "Left Alt";
-        case keys::kRightAlt:     return "Right Alt";
+        case keys::kLeftAlt:  return "Left Alt";
+        case keys::kRightAlt: return "Right Alt";
 #endif
-        case keys::kPause:        return "Pause";
-        case keys::kCapsLock:     return "Caps Lock";
-        case keys::kEscape:       return "Esc";
-        case keys::kSpace:        return "Space";
-        case keys::kPageUp:       return "Page Up";
-        case keys::kPageDown:     return "Page Down";
-        case keys::kEnd:          return "End";
-        case keys::kHome:         return "Home";
-        case keys::kLeft:         return "Left";
-        case keys::kUp:           return "Up";
-        case keys::kRight:        return "Right";
-        case keys::kDown:         return "Down";
-        case keys::kPrintScreen:  return "Print Screen";
-        case keys::kInsert:       return "Insert";
-        case keys::kDelete:       return "Delete";
+        case keys::kPause:       return "Pause";
+        case keys::kCapsLock:    return "Caps Lock";
+        case keys::kEscape:      return "Esc";
+        case keys::kSpace:       return "Space";
+        case keys::kPageUp:      return "Page Up";
+        case keys::kPageDown:    return "Page Down";
+        case keys::kEnd:         return "End";
+        case keys::kHome:        return "Home";
+        case keys::kLeft:        return "Left";
+        case keys::kUp:          return "Up";
+        case keys::kRight:       return "Right";
+        case keys::kDown:        return "Down";
+        case keys::kPrintScreen: return "Print Screen";
+        case keys::kInsert:      return "Insert";
+        case keys::kDelete:      return "Delete";
 #ifdef __APPLE__
-        case keys::kLeftWin:      return "Left Cmd";
-        case keys::kRightWin:     return "Right Cmd";
+        case keys::kLeftWin:  return "Left Cmd";
+        case keys::kRightWin: return "Right Cmd";
 #else
-        case keys::kLeftWin:      return "Left Win";
-        case keys::kRightWin:     return "Right Win";
+        case keys::kLeftWin:  return "Left Win";
+        case keys::kRightWin: return "Right Win";
 #endif
-        case keys::kMenu:         return "Menu";
-        case keys::kMultiply:     return "Num *";
-        case keys::kAdd:          return "Num +";
-        case keys::kSubtract:     return "Num -";
-        case keys::kDecimal:      return "Num .";
-        case keys::kDivide:       return "Num /";
-        case keys::kNumLock:      return "Num Lock";
-        case keys::kScrollLock:   return "Scroll Lock";
-        default: break;
+        case keys::kMenu:       return "Menu";
+        case keys::kMultiply:   return "Num *";
+        case keys::kAdd:        return "Num +";
+        case keys::kSubtract:   return "Num -";
+        case keys::kDecimal:    return "Num .";
+        case keys::kDivide:     return "Num /";
+        case keys::kNumLock:    return "Num Lock";
+        case keys::kScrollLock: return "Scroll Lock";
+        default:                break;
         }
 
         if (std::string name = platform::SystemKeyName(vk); !name.empty()) return name;

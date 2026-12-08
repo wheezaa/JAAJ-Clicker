@@ -39,18 +39,18 @@
 #include <X11/extensions/Xfixes.h>
 
 namespace {
-    constexpr uint64_t     kGameRecheckMs     = 5000;
-    constexpr uint64_t     kOtherRecheckMs    = 2000;
-    constexpr uint64_t     kPidRetryMs        = 1000;
-    constexpr uint64_t     kMappingRefreshMs  = 2000;
-    constexpr size_t       kGameCacheLimit    = 256;
-    constexpr int          kEvdevOffset       = 8;
-    constexpr unsigned int kPidMask           = 1u << 1;
-    constexpr unsigned int kLeftX11Button     = 1;
-    constexpr unsigned int kMiddleX11Button   = 2;
-    constexpr unsigned int kRightX11Button    = 3;
-    constexpr unsigned int kBackX11Button     = 8;
-    constexpr unsigned int kForwardX11Button  = 9;
+    constexpr uint64_t     kGameRecheckMs    = 5000;
+    constexpr uint64_t     kOtherRecheckMs   = 2000;
+    constexpr uint64_t     kPidRetryMs       = 1000;
+    constexpr uint64_t     kMappingRefreshMs = 2000;
+    constexpr size_t       kGameCacheLimit   = 256;
+    constexpr int          kEvdevOffset      = 8;
+    constexpr unsigned int kPidMask          = 1u << 1;
+    constexpr unsigned int kLeftX11Button    = 1;
+    constexpr unsigned int kMiddleX11Button  = 2;
+    constexpr unsigned int kRightX11Button   = 3;
+    constexpr unsigned int kBackX11Button    = 8;
+    constexpr unsigned int kForwardX11Button = 9;
 
     struct KeyPosition {
         int code;
@@ -58,35 +58,123 @@ namespace {
     };
 
     constexpr KeyPosition kKeyPositions[] = {
-        {KEY_ESC, keys::kEscape}, {KEY_1, '1'}, {KEY_2, '2'}, {KEY_3, '3'}, {KEY_4, '4'}, {KEY_5, '5'}, {KEY_6, '6'},
-        {KEY_7, '7'}, {KEY_8, '8'}, {KEY_9, '9'}, {KEY_0, '0'}, {KEY_MINUS, keys::kMinus}, {KEY_EQUAL, keys::kEquals},
-        {KEY_BACKSPACE, keys::kBackspace}, {KEY_TAB, keys::kTab}, {KEY_Q, 'Q'}, {KEY_W, 'W'}, {KEY_E, 'E'},
-        {KEY_R, 'R'}, {KEY_T, 'T'}, {KEY_Y, 'Y'}, {KEY_U, 'U'}, {KEY_I, 'I'}, {KEY_O, 'O'}, {KEY_P, 'P'},
-        {KEY_LEFTBRACE, keys::kLeftBracket}, {KEY_RIGHTBRACE, keys::kRightBracket}, {KEY_ENTER, keys::kEnter},
-        {KEY_LEFTCTRL, keys::kLeftControl}, {KEY_A, 'A'}, {KEY_S, 'S'}, {KEY_D, 'D'}, {KEY_F, 'F'}, {KEY_G, 'G'},
-        {KEY_H, 'H'}, {KEY_J, 'J'}, {KEY_K, 'K'}, {KEY_L, 'L'}, {KEY_SEMICOLON, keys::kSemicolon},
-        {KEY_APOSTROPHE, keys::kQuote}, {KEY_GRAVE, keys::kGrave}, {KEY_LEFTSHIFT, keys::kLeftShift},
-        {KEY_BACKSLASH, keys::kBackslash}, {KEY_Z, 'Z'}, {KEY_X, 'X'}, {KEY_C, 'C'}, {KEY_V, 'V'}, {KEY_B, 'B'},
-        {KEY_N, 'N'}, {KEY_M, 'M'}, {KEY_COMMA, keys::kComma}, {KEY_DOT, keys::kPeriod}, {KEY_SLASH, keys::kSlash},
-        {KEY_RIGHTSHIFT, keys::kRightShift}, {KEY_KPASTERISK, keys::kMultiply}, {KEY_LEFTALT, keys::kLeftAlt},
-        {KEY_SPACE, keys::kSpace}, {KEY_CAPSLOCK, keys::kCapsLock}, {KEY_F1, keys::kF1}, {KEY_F2, keys::kF1 + 1},
-        {KEY_F3, keys::kF1 + 2}, {KEY_F4, keys::kF1 + 3}, {KEY_F5, keys::kF1 + 4}, {KEY_F6, keys::kF1 + 5},
-        {KEY_F7, keys::kF1 + 6}, {KEY_F8, keys::kF1 + 7}, {KEY_F9, keys::kF1 + 8}, {KEY_F10, keys::kF1 + 9},
-        {KEY_NUMLOCK, keys::kNumLock}, {KEY_SCROLLLOCK, keys::kScrollLock}, {KEY_KP7, keys::kNumpad0 + 7},
-        {KEY_KP8, keys::kNumpad0 + 8}, {KEY_KP9, keys::kNumpad0 + 9}, {KEY_KPMINUS, keys::kSubtract},
-        {KEY_KP4, keys::kNumpad0 + 4}, {KEY_KP5, keys::kNumpad0 + 5}, {KEY_KP6, keys::kNumpad0 + 6},
-        {KEY_KPPLUS, keys::kAdd}, {KEY_KP1, keys::kNumpad0 + 1}, {KEY_KP2, keys::kNumpad0 + 2},
-        {KEY_KP3, keys::kNumpad0 + 3}, {KEY_KP0, keys::kNumpad0}, {KEY_KPDOT, keys::kDecimal},
-        {KEY_102ND, keys::kIntlBackslash}, {KEY_F11, keys::kF1 + 10}, {KEY_F12, keys::kF1 + 11},
-        {KEY_KPENTER, keys::kEnter}, {KEY_RIGHTCTRL, keys::kRightControl}, {KEY_KPSLASH, keys::kDivide},
-        {KEY_SYSRQ, keys::kPrintScreen}, {KEY_RIGHTALT, keys::kRightAlt}, {KEY_HOME, keys::kHome},
-        {KEY_UP, keys::kUp}, {KEY_PAGEUP, keys::kPageUp}, {KEY_LEFT, keys::kLeft}, {KEY_RIGHT, keys::kRight},
-        {KEY_END, keys::kEnd}, {KEY_DOWN, keys::kDown}, {KEY_PAGEDOWN, keys::kPageDown},
-        {KEY_INSERT, keys::kInsert}, {KEY_DELETE, keys::kDelete}, {KEY_PAUSE, keys::kPause},
-        {KEY_LEFTMETA, keys::kLeftWin}, {KEY_RIGHTMETA, keys::kRightWin}, {KEY_COMPOSE, keys::kMenu},
-        {KEY_F13, keys::kF1 + 12}, {KEY_F14, keys::kF1 + 13}, {KEY_F15, keys::kF1 + 14}, {KEY_F16, keys::kF1 + 15},
-        {KEY_F17, keys::kF1 + 16}, {KEY_F18, keys::kF1 + 17}, {KEY_F19, keys::kF1 + 18}, {KEY_F20, keys::kF1 + 19},
-        {KEY_F21, keys::kF1 + 20}, {KEY_F22, keys::kF1 + 21}, {KEY_F23, keys::kF1 + 22}, {KEY_F24, keys::kF1 + 23},
+        {KEY_ESC, keys::kEscape},
+        {KEY_1, '1'},
+        {KEY_2, '2'},
+        {KEY_3, '3'},
+        {KEY_4, '4'},
+        {KEY_5, '5'},
+        {KEY_6, '6'},
+        {KEY_7, '7'},
+        {KEY_8, '8'},
+        {KEY_9, '9'},
+        {KEY_0, '0'},
+        {KEY_MINUS, keys::kMinus},
+        {KEY_EQUAL, keys::kEquals},
+        {KEY_BACKSPACE, keys::kBackspace},
+        {KEY_TAB, keys::kTab},
+        {KEY_Q, 'Q'},
+        {KEY_W, 'W'},
+        {KEY_E, 'E'},
+        {KEY_R, 'R'},
+        {KEY_T, 'T'},
+        {KEY_Y, 'Y'},
+        {KEY_U, 'U'},
+        {KEY_I, 'I'},
+        {KEY_O, 'O'},
+        {KEY_P, 'P'},
+        {KEY_LEFTBRACE, keys::kLeftBracket},
+        {KEY_RIGHTBRACE, keys::kRightBracket},
+        {KEY_ENTER, keys::kEnter},
+        {KEY_LEFTCTRL, keys::kLeftControl},
+        {KEY_A, 'A'},
+        {KEY_S, 'S'},
+        {KEY_D, 'D'},
+        {KEY_F, 'F'},
+        {KEY_G, 'G'},
+        {KEY_H, 'H'},
+        {KEY_J, 'J'},
+        {KEY_K, 'K'},
+        {KEY_L, 'L'},
+        {KEY_SEMICOLON, keys::kSemicolon},
+        {KEY_APOSTROPHE, keys::kQuote},
+        {KEY_GRAVE, keys::kGrave},
+        {KEY_LEFTSHIFT, keys::kLeftShift},
+        {KEY_BACKSLASH, keys::kBackslash},
+        {KEY_Z, 'Z'},
+        {KEY_X, 'X'},
+        {KEY_C, 'C'},
+        {KEY_V, 'V'},
+        {KEY_B, 'B'},
+        {KEY_N, 'N'},
+        {KEY_M, 'M'},
+        {KEY_COMMA, keys::kComma},
+        {KEY_DOT, keys::kPeriod},
+        {KEY_SLASH, keys::kSlash},
+        {KEY_RIGHTSHIFT, keys::kRightShift},
+        {KEY_KPASTERISK, keys::kMultiply},
+        {KEY_LEFTALT, keys::kLeftAlt},
+        {KEY_SPACE, keys::kSpace},
+        {KEY_CAPSLOCK, keys::kCapsLock},
+        {KEY_F1, keys::kF1},
+        {KEY_F2, keys::kF1 + 1},
+        {KEY_F3, keys::kF1 + 2},
+        {KEY_F4, keys::kF1 + 3},
+        {KEY_F5, keys::kF1 + 4},
+        {KEY_F6, keys::kF1 + 5},
+        {KEY_F7, keys::kF1 + 6},
+        {KEY_F8, keys::kF1 + 7},
+        {KEY_F9, keys::kF1 + 8},
+        {KEY_F10, keys::kF1 + 9},
+        {KEY_NUMLOCK, keys::kNumLock},
+        {KEY_SCROLLLOCK, keys::kScrollLock},
+        {KEY_KP7, keys::kNumpad0 + 7},
+        {KEY_KP8, keys::kNumpad0 + 8},
+        {KEY_KP9, keys::kNumpad0 + 9},
+        {KEY_KPMINUS, keys::kSubtract},
+        {KEY_KP4, keys::kNumpad0 + 4},
+        {KEY_KP5, keys::kNumpad0 + 5},
+        {KEY_KP6, keys::kNumpad0 + 6},
+        {KEY_KPPLUS, keys::kAdd},
+        {KEY_KP1, keys::kNumpad0 + 1},
+        {KEY_KP2, keys::kNumpad0 + 2},
+        {KEY_KP3, keys::kNumpad0 + 3},
+        {KEY_KP0, keys::kNumpad0},
+        {KEY_KPDOT, keys::kDecimal},
+        {KEY_102ND, keys::kIntlBackslash},
+        {KEY_F11, keys::kF1 + 10},
+        {KEY_F12, keys::kF1 + 11},
+        {KEY_KPENTER, keys::kEnter},
+        {KEY_RIGHTCTRL, keys::kRightControl},
+        {KEY_KPSLASH, keys::kDivide},
+        {KEY_SYSRQ, keys::kPrintScreen},
+        {KEY_RIGHTALT, keys::kRightAlt},
+        {KEY_HOME, keys::kHome},
+        {KEY_UP, keys::kUp},
+        {KEY_PAGEUP, keys::kPageUp},
+        {KEY_LEFT, keys::kLeft},
+        {KEY_RIGHT, keys::kRight},
+        {KEY_END, keys::kEnd},
+        {KEY_DOWN, keys::kDown},
+        {KEY_PAGEDOWN, keys::kPageDown},
+        {KEY_INSERT, keys::kInsert},
+        {KEY_DELETE, keys::kDelete},
+        {KEY_PAUSE, keys::kPause},
+        {KEY_LEFTMETA, keys::kLeftWin},
+        {KEY_RIGHTMETA, keys::kRightWin},
+        {KEY_COMPOSE, keys::kMenu},
+        {KEY_F13, keys::kF1 + 12},
+        {KEY_F14, keys::kF1 + 13},
+        {KEY_F15, keys::kF1 + 14},
+        {KEY_F16, keys::kF1 + 15},
+        {KEY_F17, keys::kF1 + 16},
+        {KEY_F18, keys::kF1 + 17},
+        {KEY_F19, keys::kF1 + 18},
+        {KEY_F20, keys::kF1 + 19},
+        {KEY_F21, keys::kF1 + 20},
+        {KEY_F22, keys::kF1 + 21},
+        {KEY_F23, keys::kF1 + 22},
+        {KEY_F24, keys::kF1 + 23},
     };
 
     struct ResourceClientSpec {
@@ -110,8 +198,11 @@ namespace {
     std::vector<Display*> g_displays;
     XErrorHandler         g_previousErrorHandler = nullptr;
 
-    std::mutex                       g_gamesMutex;
-    struct GameCheck { bool game; uint64_t checkedAt; };
+    std::mutex g_gamesMutex;
+    struct GameCheck {
+        bool     game;
+        uint64_t checkedAt;
+    };
     std::unordered_map<uint32_t, GameCheck> g_games;
 
     std::jthread      g_hookThread;
@@ -157,9 +248,7 @@ namespace {
         return display.get();
     }
 
-    Window Root(Display* display) {
-        return DefaultRootWindow(display);
-    }
+    Window Root(Display* display) { return DefaultRootWindow(display); }
 
     std::optional<unsigned long> ReadCardinal(Display* display, Window window, Atom property, Atom type) {
         Atom           actualType = None;
@@ -189,7 +278,7 @@ namespace {
         Window       root  = None;
         Window       child = None;
         int          rootX = 0, rootY = 0, x = 0, y = 0;
-        unsigned int mask  = 0;
+        unsigned int mask = 0;
         if (XQueryPointer(display, Root(display), &root, &child, &rootX, &rootY, &x, &y, &mask)) return child;
         return None;
     }
@@ -199,9 +288,11 @@ namespace {
             void* library = dlopen("libXRes.so.1", RTLD_NOW | RTLD_LOCAL);
             if (!library) return std::nullopt;
             ResourceApi loaded{};
-            loaded.queryClientIds   = reinterpret_cast<decltype(loaded.queryClientIds)>(dlsym(library, "XResQueryClientIds"));
-            loaded.clientPid        = reinterpret_cast<decltype(loaded.clientPid)>(dlsym(library, "XResGetClientPid"));
-            loaded.destroyClientIds = reinterpret_cast<decltype(loaded.destroyClientIds)>(dlsym(library, "XResClientIdsDestroy"));
+            loaded.queryClientIds =
+                reinterpret_cast<decltype(loaded.queryClientIds)>(dlsym(library, "XResQueryClientIds"));
+            loaded.clientPid = reinterpret_cast<decltype(loaded.clientPid)>(dlsym(library, "XResGetClientPid"));
+            loaded.destroyClientIds =
+                reinterpret_cast<decltype(loaded.destroyClientIds)>(dlsym(library, "XResClientIdsDestroy"));
             if (!loaded.queryClientIds || !loaded.clientPid || !loaded.destroyClientIds) return std::nullopt;
             return loaded;
         }();
@@ -225,13 +316,17 @@ namespace {
     }
 
     uint32_t WindowPid(Display* display, Window window) {
-        struct Cached { Window window = None; uint32_t pid = 0; uint64_t checkedAt = 0; };
+        struct Cached {
+            Window   window    = None;
+            uint32_t pid       = 0;
+            uint64_t checkedAt = 0;
+        };
         thread_local Cached cache;
-        const uint64_t now = TickMs();
+        const uint64_t      now = TickMs();
         if (cache.window == window && (cache.pid != 0 || now - cache.checkedAt < kPidRetryMs)) return cache.pid;
 
         thread_local const Atom pidAtom = XInternAtom(display, "_NET_WM_PID", False);
-        uint32_t pid = 0;
+        uint32_t                pid     = 0;
         if (const auto property = ReadCardinal(display, window, pidAtom, XA_CARDINAL))
             pid = static_cast<uint32_t>(*property);
         if (pid == 0) pid = ResourcePid(display, window);
@@ -239,9 +334,7 @@ namespace {
         return pid;
     }
 
-    std::string ProcPath(uint32_t pid, const char* entry) {
-        return "/proc/" + std::to_string(pid) + "/" + entry;
-    }
+    std::string ProcPath(uint32_t pid, const char* entry) { return "/proc/" + std::to_string(pid) + "/" + entry; }
 
     bool RunsJava(uint32_t pid) {
         char          target[PATH_MAX];
@@ -269,7 +362,7 @@ namespace {
                 if (now - it->second.checkedAt < recheck) return it->second.game;
             }
         }
-        const bool game = LoadsLwjgl(pid);
+        const bool      game = LoadsLwjgl(pid);
         std::lock_guard lock(g_gamesMutex);
         if (g_games.size() > kGameCacheLimit) g_games.clear();
         g_games[pid] = {game, now};
@@ -282,9 +375,9 @@ namespace {
         const uint64_t        now       = TickMs();
         if (checkedAt != 0 && now - checkedAt < kMappingRefreshMs) return swapped;
         std::array<unsigned char, 16> map{};
-        const int count = XGetPointerMapping(display, map.data(), static_cast<int>(map.size()));
-        swapped   = count >= 3 && (map[0] != kLeftX11Button || map[2] != kRightX11Button);
-        checkedAt = now;
+        const int                     count = XGetPointerMapping(display, map.data(), static_cast<int>(map.size()));
+        swapped                             = count >= 3 && (map[0] != kLeftX11Button || map[2] != kRightX11Button);
+        checkedAt                           = now;
         return swapped;
     }
 
@@ -298,12 +391,19 @@ namespace {
     bool IsCharacterKey(int vk) {
         if (vk >= 'A' && vk <= 'Z') return true;
         switch (vk) {
-        case keys::kMinus: case keys::kEquals: case keys::kLeftBracket: case keys::kRightBracket:
-        case keys::kSemicolon: case keys::kQuote: case keys::kGrave: case keys::kBackslash:
-        case keys::kComma: case keys::kPeriod: case keys::kSlash: case keys::kIntlBackslash:
-            return true;
-        default:
-            return false;
+        case keys::kMinus:
+        case keys::kEquals:
+        case keys::kLeftBracket:
+        case keys::kRightBracket:
+        case keys::kSemicolon:
+        case keys::kQuote:
+        case keys::kGrave:
+        case keys::kBackslash:
+        case keys::kComma:
+        case keys::kPeriod:
+        case keys::kSlash:
+        case keys::kIntlBackslash: return true;
+        default:                   return false;
         }
     }
 
@@ -315,8 +415,10 @@ namespace {
 
     std::string Latin1ToUpperUtf8(unsigned long symbol) {
         unsigned int c = static_cast<unsigned int>(symbol);
-        if (c >= 'a' && c <= 'z') c -= 0x20;
-        else if (c >= 0xE0 && c <= 0xFE && c != 0xF7) c -= 0x20;
+        if (c >= 'a' && c <= 'z')
+            c -= 0x20;
+        else if (c >= 0xE0 && c <= 0xFE && c != 0xF7)
+            c -= 0x20;
         std::string text;
         if (c < 0x80) {
             text += static_cast<char>(c);
@@ -344,20 +446,21 @@ namespace {
         if (!image) return;
         const size_t pixels = static_cast<size_t>(image->width) * image->height;
         bool         blank  = true;
-        for (size_t i = 0; i < pixels && blank; ++i)
-            blank = ((image->pixels[i] >> 24) & 0xFF) == 0;
+        for (size_t i = 0; i < pixels && blank; ++i) blank = ((image->pixels[i] >> 24) & 0xFF) == 0;
         g_cursorBlank = blank;
         XFree(image);
     }
 
     void OnMouseButton(unsigned int button, bool down) {
         switch (button) {
-        case kLeftX11Button:    input::OnButton(true, down); break;
-        case kRightX11Button:   input::OnButton(false, down); break;
-        case kMiddleX11Button:  down ? input::OnKeyDown(keys::kMiddleButton) : input::OnKeyUp(keys::kMiddleButton); break;
+        case kLeftX11Button:  input::OnButton(true, down); break;
+        case kRightX11Button: input::OnButton(false, down); break;
+        case kMiddleX11Button:
+            down ? input::OnKeyDown(keys::kMiddleButton) : input::OnKeyUp(keys::kMiddleButton);
+            break;
         case kBackX11Button:    down ? input::OnKeyDown(keys::kMouse4) : input::OnKeyUp(keys::kMouse4); break;
         case kForwardX11Button: down ? input::OnKeyDown(keys::kMouse5) : input::OnKeyUp(keys::kMouse5); break;
-        default: break;
+        default:                break;
         }
     }
 
@@ -392,14 +495,14 @@ namespace {
     }
 
     void HookThread(std::stop_token stop) {
-        Display* display = ThreadDisplay();
-        int      opcode  = 0;
-        const bool ok    = display && SelectRawInput(display, opcode);
+        Display*   display = ThreadDisplay();
+        int        opcode  = 0;
+        const bool ok      = display && SelectRawInput(display, opcode);
 
         int        fixesEvent = 0, fixesError = 0;
         int        fixesMajor = 0, fixesMinor = 0;
-        const bool fixes      = ok && XFixesQueryExtension(display, &fixesEvent, &fixesError) &&
-                                XFixesQueryVersion(display, &fixesMajor, &fixesMinor);
+        const bool fixes = ok && XFixesQueryExtension(display, &fixesEvent, &fixesError) &&
+                           XFixesQueryVersion(display, &fixesMajor, &fixesMinor);
         if (fixes) {
             XFixesSelectCursorInput(display, Root(display), XFixesDisplayCursorNotifyMask);
             UpdateCursorBlank(display);
@@ -447,9 +550,7 @@ namespace {
 }
 
 namespace platform {
-    void Initialize() {
-        XInitThreads();
-    }
+    void Initialize() { XInitThreads(); }
 
     GameWindow ForegroundGame() {
         Display* display = ThreadDisplay();
@@ -461,9 +562,7 @@ namespace platform {
         return {static_cast<uint64_t>(window), pid};
     }
 
-    bool CursorLooksInGame(const GameWindow&) {
-        return g_cursorBlank;
-    }
+    bool CursorLooksInGame(const GameWindow&) { return g_cursorBlank; }
 
     void PostClick(const GameWindow& game, bool left, bool down) {
         Display* display = ThreadDisplay();
@@ -473,26 +572,26 @@ namespace platform {
         Window       root  = None;
         Window       child = None;
         int          rootX = 0, rootY = 0, x = 0, y = 0;
-        unsigned int mask  = 0;
+        unsigned int mask = 0;
         XQueryPointer(display, window, &root, &child, &rootX, &rootY, &x, &y, &mask);
 
         const unsigned int buttonMask = left ? Button1Mask : Button3Mask;
-        XEvent event;
+        XEvent             event;
         std::memset(&event, 0, sizeof(event));
         XButtonEvent& button = event.xbutton;
-        button.type        = down ? ButtonPress : ButtonRelease;
-        button.display     = display;
-        button.window      = window;
-        button.root        = root;
-        button.subwindow   = None;
-        button.time        = CurrentTime;
-        button.x           = x;
-        button.y           = y;
-        button.x_root      = rootX;
-        button.y_root      = rootY;
-        button.state       = down ? (mask & ~buttonMask) : (mask | buttonMask);
-        button.button      = left ? Button1 : Button3;
-        button.same_screen = True;
+        button.type          = down ? ButtonPress : ButtonRelease;
+        button.display       = display;
+        button.window        = window;
+        button.root          = root;
+        button.subwindow     = None;
+        button.time          = CurrentTime;
+        button.x             = x;
+        button.y             = y;
+        button.x_root        = rootX;
+        button.y_root        = rootY;
+        button.state         = down ? (mask & ~buttonMask) : (mask | buttonMask);
+        button.button        = left ? Button1 : Button3;
+        button.same_screen   = True;
         XSendEvent(display, window, False, down ? ButtonPressMask : ButtonReleaseMask, &event);
         XFlush(display);
     }
@@ -503,7 +602,7 @@ namespace platform {
         Window       root  = None;
         Window       child = None;
         int          rootX = 0, rootY = 0, x = 0, y = 0;
-        unsigned int mask  = 0;
+        unsigned int mask = 0;
         if (!XQueryPointer(display, Root(display), &root, &child, &rootX, &rootY, &x, &y, &mask)) return true;
         return (mask & (left ? Button1Mask : Button3Mask)) != 0;
     }
@@ -515,13 +614,11 @@ namespace platform {
         XFlush(display);
     }
 
-    void PrioritizeCurrentThread() {
-        prctl(PR_SET_TIMERSLACK, 1UL, 0UL, 0UL, 0UL);
-    }
+    void PrioritizeCurrentThread() { prctl(PR_SET_TIMERSLACK, 1UL, 0UL, 0UL, 0UL); }
 
     std::vector<uint32_t> GameProcesses() {
         std::vector<uint32_t> pids;
-        DIR* proc = opendir("/proc");
+        DIR*                  proc = opendir("/proc");
         if (!proc) return pids;
         const auto self = static_cast<uint32_t>(getpid());
         while (const dirent* entry = readdir(proc)) {
@@ -548,20 +645,18 @@ namespace platform {
     void StopInputHooks() {
         if (!g_hookThread.joinable()) return;
         g_hookThread.request_stop();
-        const char wake = 1;
+        const char                     wake    = 1;
         [[maybe_unused]] const ssize_t written = write(g_wakeWrite.Get(), &wake, 1);
         g_hookThread.join();
         g_wakeRead.Reset();
         g_wakeWrite.Reset();
     }
 
-    bool MissingPermissions() {
-        return false;
-    }
+    bool MissingPermissions() { return false; }
 
     std::string CharacterKeyLabel(int vk) {
         if (!IsCharacterKey(vk)) return {};
-        Display* display = ThreadDisplay();
+        Display*  display = ThreadDisplay();
         const int keycode = KeycodeFromVk(vk);
         if (!display || keycode == 0) return {};
         const KeySym symbol = XkbKeycodeToKeysym(display, static_cast<KeyCode>(keycode), 0, 0);
@@ -569,9 +664,7 @@ namespace platform {
         return Latin1ToUpperUtf8(symbol);
     }
 
-    std::string SystemKeyName(int) {
-        return {};
-    }
+    std::string SystemKeyName(int) { return {}; }
 
     std::filesystem::path ConfigPath() {
         const std::filesystem::path base = XdgDirectory("XDG_CONFIG_HOME", ".config");
