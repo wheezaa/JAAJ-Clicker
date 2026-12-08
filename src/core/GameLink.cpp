@@ -21,9 +21,7 @@ namespace {
     gamelink::Channel* g_channel = nullptr;
     std::jthread       g_thread;
 
-    void SetStatus(gamelink::Status status) {
-        g_channel->status = static_cast<uint32_t>(status);
-    }
+    void SetStatus(gamelink::Status status) { g_channel->status = static_cast<uint32_t>(status); }
 
     void Run(std::stop_token stop) {
         const resources::Bytes       payload = resources::Payload();
@@ -45,15 +43,14 @@ namespace {
                 continue;
             }
 
-            for (uint32_t pid : pids) {
+            for (const uint32_t pid : pids) {
                 if (injector::IsLoaded(pid)) continue;
                 const uint64_t now = TickMs();
                 if (auto it = lastAttempt.find(pid); it != lastAttempt.end() && now - it->second < kRetryInjectMs)
                     continue;
                 lastAttempt[pid] = now;
 
-                if (payload.empty() || !injector::Inject(pid, payload))
-                    SetStatus(gamelink::Status::InjectFailed);
+                if (payload.empty() || !injector::Inject(pid, payload)) SetStatus(gamelink::Status::InjectFailed);
                 g_channel->heartbeat = TickMs();
             }
         }
@@ -87,9 +84,7 @@ namespace gamelink {
         }
     }
 
-    Status GetStatus() {
-        return g_channel ? static_cast<Status>(g_channel->status.load()) : Status::Idle;
-    }
+    Status GetStatus() { return g_channel ? static_cast<Status>(g_channel->status.load()) : Status::Idle; }
 
     std::optional<GameState> LiveState(const platform::GameWindow& minecraft) {
         if (!g_channel || !minecraft || minecraft.pid == 0) return std::nullopt;

@@ -46,35 +46,45 @@ namespace {
         return GetDIBits(dc, bmp, 0, static_cast<UINT>(h), px.data(), &bi, DIB_RGB_COLORS) == h;
     }
 
+    bool MonochromeIsBlank(const std::vector<uint32_t>& mask, int width, int height) {
+        const size_t half = static_cast<size_t>(width) * (height / 2);
+        for (size_t i = 0; i < half; ++i)
+            if ((mask[i] & 0xFFFFFF) == 0 || (mask[half + i] & 0xFFFFFF) != 0) return false;
+        return true;
+    }
+
+    bool ColorIsBlank(const std::vector<uint32_t>& mask, const std::vector<uint32_t>& color) {
+        const bool hasAlpha = std::ranges::any_of(color, [](uint32_t pixel) { return (pixel >> 24) != 0; });
+        for (size_t i = 0; i < color.size(); ++i) {
+            const bool visible =
+                hasAlpha ? (color[i] >> 24) != 0 : (mask[i] & 0xFFFFFF) == 0 || (color[i] & 0xFFFFFF) != 0;
+            if (visible) return false;
+        }
+        return true;
+    }
+
     bool ComputeBlank(HCURSOR cursor) {
         ICONINFO ii{};
         if (!GetIconInfo(cursor, &ii)) return false;
 
-        bool blank = false;
-        HDC dc = GetDC(nullptr);
-        std::vector<uint32_t> mask, color;
-        int mw = 0, mh = 0, cw = 0, ch = 0;
+        bool                  blank = false;
+        HDC                   dc    = GetDC(nullptr);
+        std::vector<uint32_t> mask;
+        std::vector<uint32_t> color;
+        int                   mw = 0;
+        int                   mh = 0;
+        int                   cw = 0;
+        int                   ch = 0;
 
         if (ReadBitmap(dc, ii.hbmMask, mask, mw, mh)) {
-            if (!ii.hbmColor) {
-                const size_t half = static_cast<size_t>(mw) * (mh / 2);
-                blank = true;
-                for (size_t i = 0; i < half && blank; ++i)
-                    blank = (mask[i] & 0xFFFFFF) != 0 && (mask[half + i] & 0xFFFFFF) == 0;
-            } else if (ReadBitmap(dc, ii.hbmColor, color, cw, ch) && cw == mw && ch == mh) {
-                bool hasAlpha = false;
-                for (uint32_t p : color) if (p >> 24) { hasAlpha = true; break; }
-                blank = true;
-                for (size_t i = 0; i < color.size() && blank; ++i) {
-                    const bool visible = hasAlpha ? (color[i] >> 24) != 0
-                                                  : !((mask[i] & 0xFFFFFF) != 0 && (color[i] & 0xFFFFFF) == 0);
-                    blank = !visible;
-                }
-            }
+            if (!ii.hbmColor)
+                blank = MonochromeIsBlank(mask, mw, mh);
+            else if (ReadBitmap(dc, ii.hbmColor, color, cw, ch) && cw == mw && ch == mh)
+                blank = ColorIsBlank(mask, color);
         }
 
         ReleaseDC(nullptr, dc);
-        if (ii.hbmMask)  DeleteObject(ii.hbmMask);
+        if (ii.hbmMask) DeleteObject(ii.hbmMask);
         if (ii.hbmColor) DeleteObject(ii.hbmColor);
         return blank;
     }
@@ -87,7 +97,8 @@ namespace {
     }
 
     bool IsCursorClippedTo(HWND hwnd) {
-        RECT clip{}, win{};
+        RECT clip{};
+        RECT win{};
         if (!GetClipCursor(&clip) || !GetWindowRect(hwnd, &win)) return false;
         const RECT screen{GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN),
                           GetSystemMetrics(SM_XVIRTUALSCREEN) + GetSystemMetrics(SM_CXVIRTUALSCREEN),
@@ -97,26 +108,28 @@ namespace {
     }
 
     void PressKey(int vk, bool down) {
-        if (down) input::OnKeyDown(vk);
-        else      input::OnKeyUp(vk);
+        if (down)
+            input::OnKeyDown(vk);
+        else
+            input::OnKeyUp(vk);
     }
 
     LRESULT CALLBACK MouseProc(int code, WPARAM wp, LPARAM lp) {
         if (code == HC_ACTION) {
             g_lastHookTick = GetTickCount();
-            const auto* m = reinterpret_cast<const MSLLHOOKSTRUCT*>(lp);
+            const auto* m  = reinterpret_cast<const MSLLHOOKSTRUCT*>(lp);
             if (!(m->flags & LLMHF_INJECTED)) {
                 const int extra = HIWORD(m->mouseData) == XBUTTON1 ? keys::kMouse4 : keys::kMouse5;
                 switch (wp) {
-                case WM_LBUTTONDOWN: input::OnButton(true, true);          break;
-                case WM_LBUTTONUP:   input::OnButton(true, false);         break;
-                case WM_RBUTTONDOWN: input::OnButton(false, true);         break;
-                case WM_RBUTTONUP:   input::OnButton(false, false);        break;
-                case WM_MBUTTONDOWN: PressKey(keys::kMiddleButton, true);  break;
+                case WM_LBUTTONDOWN: input::OnButton(true, true); break;
+                case WM_LBUTTONUP:   input::OnButton(true, false); break;
+                case WM_RBUTTONDOWN: input::OnButton(false, true); break;
+                case WM_RBUTTONUP:   input::OnButton(false, false); break;
+                case WM_MBUTTONDOWN: PressKey(keys::kMiddleButton, true); break;
                 case WM_MBUTTONUP:   PressKey(keys::kMiddleButton, false); break;
-                case WM_XBUTTONDOWN: PressKey(extra, true);                break;
-                case WM_XBUTTONUP:   PressKey(extra, false);               break;
-                default: break;
+                case WM_XBUTTONDOWN: PressKey(extra, true); break;
+                case WM_XBUTTONUP:   PressKey(extra, false); break;
+                default:             break;
                 }
             }
         }
@@ -126,19 +139,27 @@ namespace {
     LRESULT CALLBACK KeyboardProc(int code, WPARAM wp, LPARAM lp) {
         if (code == HC_ACTION) {
             g_lastHookTick = GetTickCount();
-            const auto* k = reinterpret_cast<const KBDLLHOOKSTRUCT*>(lp);
+            const auto* k  = reinterpret_cast<const KBDLLHOOKSTRUCT*>(lp);
             if (!(k->flags & LLKHF_INJECTED)) {
                 const int vk = static_cast<int>(k->vkCode);
-                if (wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN) PressKey(vk, true);
-                else if (wp == WM_KEYUP || wp == WM_SYSKEYUP) PressKey(vk, false);
+                if (wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN)
+                    PressKey(vk, true);
+                else if (wp == WM_KEYUP || wp == WM_SYSKEYUP)
+                    PressKey(vk, false);
             }
         }
         return CallNextHookEx(nullptr, code, wp, lp);
     }
 
     void RemoveHooks() {
-        if (g_mouseHook)    { UnhookWindowsHookEx(g_mouseHook);    g_mouseHook    = nullptr; }
-        if (g_keyboardHook) { UnhookWindowsHookEx(g_keyboardHook); g_keyboardHook = nullptr; }
+        if (g_mouseHook) {
+            UnhookWindowsHookEx(g_mouseHook);
+            g_mouseHook = nullptr;
+        }
+        if (g_keyboardHook) {
+            UnhookWindowsHookEx(g_keyboardHook);
+            g_keyboardHook = nullptr;
+        }
     }
 
     bool InstallHooks() {
@@ -161,13 +182,13 @@ namespace {
         }
     }
 
-    void HookThread(std::stop_token stop) {
+    void HookThread(const std::stop_token& stop) {
         SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
 
         MSG msg;
         PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
 
-        g_hooksOk = InstallHooks();
+        g_hooksOk                      = InstallHooks();
         const UINT_PTR           timer = SetTimer(nullptr, 0, kWatchdogPeriodMs, Watchdog);
         const std::stop_callback quit(stop, [id = GetCurrentThreadId()] { PostThreadMessageW(id, WM_QUIT, 0, 0); });
         g_hooksReady = true;
@@ -256,23 +277,23 @@ namespace platform {
         SendInput(1, &in, sizeof(in));
     }
 
-    void PrioritizeCurrentThread() {
-        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
-    }
+    void PrioritizeCurrentThread() { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST); }
 
     std::vector<uint32_t> GameProcesses() {
         std::vector<uint32_t> pids;
-        EnumWindows([](HWND hwnd, LPARAM param) -> BOOL {
-            wchar_t cls[16] = {};
-            if (!GetClassNameW(hwnd, cls, static_cast<int>(std::size(cls))) || wcscmp(cls, kLegacyGameClass) != 0)
+        EnumWindows(
+            [](HWND hwnd, LPARAM param) -> BOOL {
+                wchar_t cls[16] = {};
+                if (!GetClassNameW(hwnd, cls, static_cast<int>(std::size(cls))) || wcscmp(cls, kLegacyGameClass) != 0)
+                    return TRUE;
+                DWORD pid = 0;
+                GetWindowThreadProcessId(hwnd, &pid);
+                auto& found = *reinterpret_cast<std::vector<uint32_t>*>(param);
+                if (pid && std::ranges::find(found, static_cast<uint32_t>(pid)) == found.end())
+                    found.push_back(static_cast<uint32_t>(pid));
                 return TRUE;
-            DWORD pid = 0;
-            GetWindowThreadProcessId(hwnd, &pid);
-            auto& found = *reinterpret_cast<std::vector<uint32_t>*>(param);
-            if (pid && std::ranges::find(found, static_cast<uint32_t>(pid)) == found.end())
-                found.push_back(static_cast<uint32_t>(pid));
-            return TRUE;
-        }, reinterpret_cast<LPARAM>(&pids));
+            },
+            reinterpret_cast<LPARAM>(&pids));
         return pids;
     }
 
@@ -289,25 +310,20 @@ namespace platform {
         g_hookThread.join();
     }
 
-    bool MissingPermissions() {
-        return false;
-    }
+    bool MissingPermissions() { return false; }
 
-    std::string CharacterKeyLabel(int) {
-        return {};
-    }
+    std::string CharacterKeyLabel(int) { return {}; }
 
     std::string SystemKeyName(int vk) {
-        const UINT scan = MapVirtualKeyW(static_cast<UINT>(vk), MAPVK_VK_TO_VSC);
-        wchar_t name[64] = {};
-        if (scan == 0 || GetKeyNameTextW(static_cast<LONG>((scan & 0xFF) << 16), name, static_cast<int>(std::size(name))) <= 0)
+        const UINT scan     = MapVirtualKeyW(static_cast<UINT>(vk), MAPVK_VK_TO_VSC);
+        wchar_t    name[64] = {};
+        if (scan == 0 ||
+            GetKeyNameTextW(static_cast<LONG>(scan & 0xFF) << 16, name, static_cast<int>(std::size(name))) <= 0)
             return {};
         return Utf8(name);
     }
 
-    std::filesystem::path ConfigPath() {
-        return ExeDirectory() / L"config.ini";
-    }
+    std::filesystem::path ConfigPath() { return ExeDirectory() / L"config.ini"; }
 
     std::filesystem::path CacheDirectory() {
         wchar_t temp[MAX_PATH + 1] = {};
@@ -315,7 +331,5 @@ namespace platform {
         return std::filesystem::path(temp) / L"JAAJ Clicker";
     }
 
-    bool PrefersFrench() {
-        return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_FRENCH;
-    }
+    bool PrefersFrench() { return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_FRENCH; }
 }

@@ -36,7 +36,8 @@ namespace config {
             const size_t equals = line.find('=');
             if (!current || equals == std::string_view::npos) continue;
             const std::string_view key = Trim(line.substr(0, equals));
-            if (!key.empty()) current->entries.push_back({std::string(key), std::string(Trim(line.substr(equals + 1)))});
+            if (!key.empty())
+                current->entries.push_back({std::string(key), std::string(Trim(line.substr(equals + 1)))});
         }
     }
 

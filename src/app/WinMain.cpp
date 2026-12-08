@@ -1,8 +1,8 @@
 #include <windows.h>
-#include <windowsx.h>
 #include <d3d11.h>
 #include <dwmapi.h>
 #include <timeapi.h>
+#include <windowsx.h>
 #include <wrl/client.h>
 
 #include <cmath>
@@ -52,9 +52,7 @@ namespace {
             g_device->CreateRenderTargetView(back.Get(), nullptr, g_rtv.ReleaseAndGetAddressOf());
     }
 
-    void CleanupRenderTarget() {
-        g_rtv.Reset();
-    }
+    void CleanupRenderTarget() { g_rtv.Reset(); }
 
     bool CreateDevice(HWND hwnd) {
         DXGI_SWAP_CHAIN_DESC sd{};
@@ -68,11 +66,11 @@ namespace {
         sd.Flags             = DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
 
         const D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_0};
-        D3D_FEATURE_LEVEL got;
-        const auto create = [&](D3D_DRIVER_TYPE driver) {
-            return D3D11CreateDeviceAndSwapChain(nullptr, driver, nullptr, 0, levels, 2, D3D11_SDK_VERSION, &sd,
-                                                 g_swapChain.ReleaseAndGetAddressOf(), g_device.ReleaseAndGetAddressOf(),
-                                                 &got, g_context.ReleaseAndGetAddressOf());
+        D3D_FEATURE_LEVEL       got{};
+        const auto              create = [&](D3D_DRIVER_TYPE driver) {
+            return D3D11CreateDeviceAndSwapChain(
+                nullptr, driver, nullptr, 0, levels, 2, D3D11_SDK_VERSION, &sd, g_swapChain.ReleaseAndGetAddressOf(),
+                g_device.ReleaseAndGetAddressOf(), &got, g_context.ReleaseAndGetAddressOf());
         };
         HRESULT hr = create(D3D_DRIVER_TYPE_HARDWARE);
         if (hr == DXGI_ERROR_UNSUPPORTED) hr = create(D3D_DRIVER_TYPE_WARP);
@@ -98,24 +96,22 @@ namespace {
 
         ComPtr<ID3D11Texture2D> texture;
         if (FAILED(g_device->CreateTexture2D(&desc, nullptr, texture.GetAddressOf()))) return 1.0f;
-        g_context->UpdateSubresource(texture.Get(), 0, nullptr, image->rgba.data(), static_cast<UINT>(image->width * 4), 0);
+        g_context->UpdateSubresource(texture.Get(), 0, nullptr, image->rgba.data(), static_cast<UINT>(image->width * 4),
+                                     0);
 
         D3D11_SHADER_RESOURCE_VIEW_DESC view{};
         view.Format              = desc.Format;
         view.ViewDimension       = D3D11_SRV_DIMENSION_TEXTURE2D;
         view.Texture2D.MipLevels = static_cast<UINT>(-1);
-        if (FAILED(g_device->CreateShaderResourceView(texture.Get(), &view, g_logo.ReleaseAndGetAddressOf()))) return 1.0f;
+        if (FAILED(g_device->CreateShaderResourceView(texture.Get(), &view, g_logo.ReleaseAndGetAddressOf())))
+            return 1.0f;
         g_context->GenerateMips(g_logo.Get());
         return static_cast<float>(image->width) / static_cast<float>(image->height);
     }
 
-    void RequestClose() {
-        PostMessageW(g_window, WM_CLOSE, 0, 0);
-    }
+    void RequestClose() { PostMessageW(g_window, WM_CLOSE, 0, 0); }
 
-    void MinimizeWindow() {
-        ShowWindow(g_window, SW_MINIMIZE);
-    }
+    void MinimizeWindow() { ShowWindow(g_window, SW_MINIMIZE); }
 
     void CleanupDevice() {
         g_logo.Reset();
@@ -126,8 +122,7 @@ namespace {
     }
 
     LRESULT WINAPI WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-        if (ImGui_ImplWin32_WndProcHandler(hwnd, msg, wp, lp))
-            return TRUE;
+        if (ImGui_ImplWin32_WndProcHandler(hwnd, msg, wp, lp)) return TRUE;
 
         switch (msg) {
         case WM_NCCALCSIZE:
@@ -138,8 +133,7 @@ namespace {
             ScreenToClient(hwnd, &pt);
             return gui::IsDragArea(static_cast<float>(pt.x), static_cast<float>(pt.y)) ? HTCAPTION : HTCLIENT;
         }
-        case WM_NCLBUTTONDBLCLK:
-            return 0;
+        case WM_NCLBUTTONDBLCLK: return 0;
         case WM_SIZE:
             if (wp != SIZE_MINIMIZED) {
                 g_resizeW = LOWORD(lp);
@@ -149,11 +143,8 @@ namespace {
         case WM_SYSCOMMAND:
             if ((wp & 0xFFF0) == SC_KEYMENU) return 0;
             break;
-        case WM_DESTROY:
-            PostQuitMessage(0);
-            return 0;
-        default:
-            break;
+        case WM_DESTROY: PostQuitMessage(0); return 0;
+        default:         break;
         }
         return DefWindowProcW(hwnd, msg, wp, lp);
     }
@@ -171,101 +162,87 @@ namespace {
         DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &border, sizeof(border));
         const MARGINS shadow{0, 0, 1, 0};
         DwmExtendFrameIntoClientArea(hwnd, &shadow);
-        SetWindowPos(hwnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
     }
 }
 
-int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
-    const UniqueHandle mutex(CreateMutexW(nullptr, TRUE, L"JAAJClicker_SingleInstance"));
-    if (GetLastError() == ERROR_ALREADY_EXISTS) {
+namespace {
+    void FocusRunningInstance() {
         if (HWND existing = FindWindowW(kWindowClass, nullptr)) {
             ShowWindow(existing, SW_RESTORE);
             SetForegroundWindow(existing);
         }
-        return 0;
     }
 
-    timeBeginPeriod(1);
-    platform::Initialize();
-    config::Load();
+    HWND CreateMainWindow(HINSTANCE inst, float scale) {
+        WNDCLASSEXW wc{};
+        wc.cbSize        = sizeof(wc);
+        wc.style         = CS_CLASSDC;
+        wc.lpfnWndProc   = WndProc;
+        wc.hInstance     = inst;
+        wc.hIcon         = LoadIconW(inst, MAKEINTRESOURCEW(IDI_APP));
+        wc.hIconSm       = static_cast<HICON>(LoadImageW(inst, MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON,
+                                                         GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0));
+        wc.hCursor       = LoadCursorW(nullptr, IDC_ARROW);
+        wc.lpszClassName = kWindowClass;
+        RegisterClassExW(&wc);
 
-    ImGui_ImplWin32_EnableDpiAwareness();
-    const float scale = ImGui_ImplWin32_GetDpiScaleForMonitor(MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY));
+        const int clientW = static_cast<int>(std::lround(kClientWidth * scale));
+        const int clientH = static_cast<int>(std::lround(kClientHeight * scale));
+        HWND hwnd = CreateWindowExW(0, kWindowClass, kWindowTitle, kWindowStyle, CW_USEDEFAULT, CW_USEDEFAULT, clientW,
+                                    clientH, nullptr, nullptr, inst, nullptr);
+        g_window  = hwnd;
+        StyleFrame(hwnd);
+        SetClientSize(hwnd, clientW, clientH);
+        return hwnd;
+    }
 
-    WNDCLASSEXW wc{};
-    wc.cbSize        = sizeof(wc);
-    wc.style         = CS_CLASSDC;
-    wc.lpfnWndProc   = WndProc;
-    wc.hInstance     = inst;
-    wc.hIcon         = LoadIconW(inst, MAKEINTRESOURCEW(IDI_APP));
-    wc.hIconSm       = static_cast<HICON>(LoadImageW(inst, MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON,
-                                                     GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0));
-    wc.hCursor       = LoadCursorW(nullptr, IDC_ARROW);
-    wc.lpszClassName = kWindowClass;
-    RegisterClassExW(&wc);
+    void InitInterface(HWND hwnd, float scale) {
+        IMGUI_CHECKVERSION();
+        ImGui::CreateContext();
+        ImGui::GetIO().IniFilename = nullptr;
+        const theme::Fonts fonts   = theme::Apply(scale);
+        ImGui_ImplWin32_Init(hwnd);
+        ImGui_ImplDX11_Init(g_device.Get(), g_context.Get());
+        gui::Host host;
+        host.close      = RequestClose;
+        host.minimize   = MinimizeWindow;
+        host.logoAspect = LoadLogo();
+        if (g_logo) host.logo = static_cast<ImTextureID>(reinterpret_cast<uintptr_t>(g_logo.Get()));
+        gui::Init(host, scale, fonts);
+    }
 
-    const int clientW = static_cast<int>(std::lround(kClientWidth * scale));
-    const int clientH = static_cast<int>(std::lround(kClientHeight * scale));
-    HWND hwnd = CreateWindowExW(0, kWindowClass, kWindowTitle, kWindowStyle, CW_USEDEFAULT, CW_USEDEFAULT,
-                                clientW, clientH, nullptr, nullptr, inst, nullptr);
-    g_window = hwnd;
-    StyleFrame(hwnd);
-    SetClientSize(hwnd, clientW, clientH);
-
-    if (!CreateDevice(hwnd)) {
-        MessageBoxW(hwnd, L"Failed to initialize Direct3D 11.", kWindowTitle, MB_ICONERROR);
+    void ShutdownInterface() {
+        ImGui_ImplDX11_Shutdown();
+        ImGui_ImplWin32_Shutdown();
+        ImGui::DestroyContext();
         CleanupDevice();
-        return 1;
     }
 
-    IMGUI_CHECKVERSION();
-    ImGui::CreateContext();
-    ImGui::GetIO().IniFilename = nullptr;
-    const theme::Fonts fonts = theme::Apply(scale);
-    ImGui_ImplWin32_Init(hwnd);
-    ImGui_ImplDX11_Init(g_device.Get(), g_context.Get());
-    gui::Host host;
-    host.close      = RequestClose;
-    host.minimize   = MinimizeWindow;
-    host.logoAspect = LoadLogo();
-    if (g_logo) host.logo = static_cast<ImTextureID>(reinterpret_cast<uintptr_t>(g_logo.Get()));
-    gui::Init(host, scale, fonts);
-
-    if (!input::Start())
-        MessageBoxW(hwnd, L"Failed to install the keyboard/mouse hooks.", kWindowTitle, MB_ICONWARNING);
-    gamelink::Start();
-    Clicker leftClicker(MouseButton::Left);
-    Clicker rightClicker(MouseButton::Right);
-    leftClicker.Start();
-    rightClicker.Start();
-
-    ShowWindow(hwnd, SW_SHOWDEFAULT);
-    UpdateWindow(hwnd);
-
-    const ImVec4 bg = theme::kPage;
-    const float  clear[4] = {bg.x, bg.y, bg.z, bg.w};
-
-    for (bool done = false; !done;) {
-        MSG msg;
+    bool PumpMessages() {
+        MSG  msg;
+        bool quit = false;
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
-            if (msg.message == WM_QUIT) done = true;
+            if (msg.message == WM_QUIT) quit = true;
         }
-        if (done) break;
+        return !quit;
+    }
 
-        if (g_occluded && g_swapChain->Present(0, DXGI_PRESENT_TEST) == DXGI_STATUS_OCCLUDED) {
-            Sleep(50);
-            continue;
-        }
-        g_occluded = false;
+    void ResizeIfRequested() {
+        if (!g_resizeW || !g_resizeH) return;
+        CleanupRenderTarget();
+        g_swapChain->ResizeBuffers(0, g_resizeW, g_resizeH, DXGI_FORMAT_UNKNOWN, 0);
+        g_resizeW = 0;
+        g_resizeH = 0;
+        CreateRenderTarget();
+    }
 
-        if (g_resizeW && g_resizeH) {
-            CleanupRenderTarget();
-            g_swapChain->ResizeBuffers(0, g_resizeW, g_resizeH, DXGI_FORMAT_UNKNOWN, 0);
-            g_resizeW = g_resizeH = 0;
-            CreateRenderTarget();
-        }
+    void RenderFrame() {
+        const ImVec4 bg       = theme::kPage;
+        const float  clear[4] = {bg.x, bg.y, bg.z, bg.w};
 
         ImGui_ImplDX11_NewFrame();
         ImGui_ImplWin32_NewFrame();
@@ -278,8 +255,54 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
 
         const HRESULT hr = g_swapChain->Present(1, 0);
-        g_occluded = (hr == DXGI_STATUS_OCCLUDED);
+        g_occluded       = (hr == DXGI_STATUS_OCCLUDED);
     }
+
+    void RunMessageLoop() {
+        while (PumpMessages()) {
+            if (g_occluded && g_swapChain->Present(0, DXGI_PRESENT_TEST) == DXGI_STATUS_OCCLUDED) {
+                Sleep(50);
+                continue;
+            }
+            g_occluded = false;
+            ResizeIfRequested();
+            RenderFrame();
+        }
+    }
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
+    const UniqueHandle mutex(CreateMutexW(nullptr, TRUE, L"JAAJClicker_SingleInstance"));
+    if (GetLastError() == ERROR_ALREADY_EXISTS) {
+        FocusRunningInstance();
+        return 0;
+    }
+
+    timeBeginPeriod(1);
+    platform::Initialize();
+    config::Load();
+
+    ImGui_ImplWin32_EnableDpiAwareness();
+    const float scale = ImGui_ImplWin32_GetDpiScaleForMonitor(MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY));
+    HWND        hwnd  = CreateMainWindow(inst, scale);
+    if (!CreateDevice(hwnd)) {
+        MessageBoxW(hwnd, L"Failed to initialize Direct3D 11.", kWindowTitle, MB_ICONERROR);
+        CleanupDevice();
+        return 1;
+    }
+    InitInterface(hwnd, scale);
+
+    if (!input::Start())
+        MessageBoxW(hwnd, L"Failed to install the keyboard/mouse hooks.", kWindowTitle, MB_ICONWARNING);
+    gamelink::Start();
+    Clicker leftClicker(MouseButton::Left);
+    Clicker rightClicker(MouseButton::Right);
+    leftClicker.Start();
+    rightClicker.Start();
+
+    ShowWindow(hwnd, SW_SHOWDEFAULT);
+    UpdateWindow(hwnd);
+    RunMessageLoop();
 
     state::running = false;
     input::Stop();
@@ -288,10 +311,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     rightClicker.Stop();
     config::Save();
 
-    ImGui_ImplDX11_Shutdown();
-    ImGui_ImplWin32_Shutdown();
-    ImGui::DestroyContext();
-    CleanupDevice();
+    ShutdownInterface();
     UnregisterClassW(kWindowClass, inst);
     timeEndPeriod(1);
     ReleaseMutex(mutex.Get());

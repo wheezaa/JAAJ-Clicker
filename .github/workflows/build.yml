@@ -15,6 +15,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python -m venv lint
+          lint\Scripts\pip install clang-format==19.1.5 clang-tidy==19.1.0.1
+      - name: Check formatting
+        run: lint\Scripts\clang-format.exe --dry-run --Werror (git ls-files 'src/*.cpp' 'src/*.h' 'src/*.mm' 'tests/*.cpp')
+      - name: Run clang-tidy
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS=%%i"
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cmake -S . -B tidy -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON || exit /b 1
+          pwsh -NoProfile -Command "$files = (Get-Content tidy/compile_commands.json | ConvertFrom-Json).file | Where-Object { $_ -match '[\\/](src|tests)[\\/].*\.cpp$' } | Sort-Object -Unique; lint\Scripts\clang-tidy.exe -p tidy --quiet $files; exit $LASTEXITCODE"
+
   windows:
     runs-on: windows-2022
     steps:

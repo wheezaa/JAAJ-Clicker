@@ -33,10 +33,9 @@ namespace payload {
     JavaVM* FindJavaVM() {
         HMODULE jvm = GetModuleHandleW(L"jvm.dll");
         if (!jvm) return nullptr;
-        const auto getVms = reinterpret_cast<GetCreatedJavaVMsFn>(
-            reinterpret_cast<void*>(GetProcAddress(jvm, "JNI_GetCreatedJavaVMs")));
-        JavaVM* vm    = nullptr;
-        jsize   count = 0;
+        const auto getVms = reinterpret_cast<GetCreatedJavaVMsFn>(GetProcAddress(jvm, "JNI_GetCreatedJavaVMs"));
+        JavaVM*    vm     = nullptr;
+        jsize      count  = 0;
         if (!getVms || getVms(&vm, 1, &count) != JNI_OK || count < 1) return nullptr;
         return vm;
     }
@@ -48,9 +47,7 @@ namespace payload {
         return pid == GetCurrentProcessId();
     }
 
-    uint32_t ProcessId() {
-        return GetCurrentProcessId();
-    }
+    uint32_t ProcessId() { return GetCurrentProcessId(); }
 }
 
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {

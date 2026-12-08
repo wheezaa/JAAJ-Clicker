@@ -32,21 +32,19 @@
 #include "ui/Theme.h"
 
 namespace {
-    constexpr const char* kWindowTitle     = "JAAJ Clicker";
-    constexpr const char* kAppIdentifier   = "io.github.wheezaa.JAAJClicker";
-    constexpr int         kClientWidth     = 760;
-    constexpr int         kClientHeight    = 620;
-    constexpr int         kIconSize        = 128;
-    constexpr float       kLogoHeight      = 40.0f;
-    constexpr Uint64      kMinFrameNs      = 4'000'000;
-    constexpr Sint32      kIdleWaitMs      = 100;
+    constexpr const char* kWindowTitle   = "JAAJ Clicker";
+    constexpr const char* kAppIdentifier = "io.github.wheezaa.JAAJClicker";
+    constexpr int         kClientWidth   = 760;
+    constexpr int         kClientHeight  = 620;
+    constexpr int         kIconSize      = 128;
+    constexpr float       kLogoHeight    = 40.0f;
+    constexpr Uint64      kMinFrameNs    = 4'000'000;
+    constexpr Sint32      kIdleWaitMs    = 100;
 
     SDL_Window*       g_window = nullptr;
     std::atomic<bool> g_raiseRequested{false};
 
-    void OnRaiseSignal(int) {
-        g_raiseRequested = true;
-    }
+    void OnRaiseSignal(int) { g_raiseRequested = true; }
 
     bool InstallRaiseHandler() {
         struct sigaction action{};
@@ -58,7 +56,7 @@ namespace {
 
     std::optional<UniqueFd> ClaimInstance() {
         const std::filesystem::path dir = platform::CacheDirectory();
-        std::error_code error;
+        std::error_code             error;
         std::filesystem::create_directories(dir, error);
         const std::filesystem::path path = dir / "instance.lock";
 
@@ -100,19 +98,17 @@ namespace {
         SDL_PushEvent(&quit);
     }
 
-    void MinimizeWindow() {
-        SDL_MinimizeWindow(g_window);
-    }
+    void MinimizeWindow() { SDL_MinimizeWindow(g_window); }
 
     SDL_HitTestResult HitTest(SDL_Window*, const SDL_Point* area, void*) {
         return gui::IsDragArea(static_cast<float>(area->x), static_cast<float>(area->y)) ? SDL_HITTEST_DRAGGABLE
-                                                                                          : SDL_HITTEST_NORMAL;
+                                                                                         : SDL_HITTEST_NORMAL;
     }
 
     void SetWindowIcon(const logo::Image& image) {
-        const logo::Image icon = logo::Square(logo::Downscale(image, kIconSize));
-        SDL_Surface* surface = SDL_CreateSurfaceFrom(icon.width, icon.height, SDL_PIXELFORMAT_RGBA32,
-                                                     const_cast<unsigned char*>(icon.rgba.data()), icon.width * 4);
+        const logo::Image icon    = logo::Square(logo::Downscale(image, kIconSize));
+        SDL_Surface*      surface = SDL_CreateSurfaceFrom(icon.width, icon.height, SDL_PIXELFORMAT_RGBA32,
+                                                          const_cast<unsigned char*>(icon.rgba.data()), icon.width * 4);
         if (!surface) return;
         SDL_SetWindowIcon(g_window, surface);
         SDL_DestroySurface(surface);
@@ -121,8 +117,8 @@ namespace {
     SDL_Texture* CreateLogoTexture(SDL_Renderer* renderer, const logo::Image& image, float pixelHeight) {
         const int         height = std::clamp(static_cast<int>(std::lround(pixelHeight)), 1, image.height);
         const logo::Image small  = logo::Downscale(image, height);
-        SDL_Texture* texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC,
-                                                 small.width, small.height);
+        SDL_Texture*      texture =
+            SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, small.width, small.height);
         if (!texture) return nullptr;
         SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
         SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR);
@@ -170,11 +166,11 @@ int main(int, char**) {
         return 1;
     }
 
-    const float scale  = ContentScale();
-    const int   width  = static_cast<int>(std::lround(kClientWidth * scale));
-    const int   height = static_cast<int>(std::lround(kClientHeight * scale));
-    g_window = SDL_CreateWindow(kWindowTitle, width, height,
-                                SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    const float scale      = ContentScale();
+    const int   width      = static_cast<int>(std::lround(kClientWidth * scale));
+    const int   height     = static_cast<int>(std::lround(kClientHeight * scale));
+    g_window               = SDL_CreateWindow(kWindowTitle, width, height,
+                                              SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     SDL_Renderer* renderer = g_window ? SDL_CreateRenderer(g_window, nullptr) : nullptr;
     if (!renderer) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, kWindowTitle, SDL_GetError(), nullptr);
@@ -189,19 +185,19 @@ int main(int, char**) {
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGui::GetIO().IniFilename = nullptr;
-    const theme::Fonts fonts = theme::Apply(scale);
+    const theme::Fonts fonts   = theme::Apply(scale);
     ImGui_ImplSDL3_InitForSDLRenderer(g_window, renderer);
     ImGui_ImplSDLRenderer3_Init(renderer);
 
     gui::Host host;
-    host.close    = RequestClose;
-    host.minimize = MinimizeWindow;
+    host.close               = RequestClose;
+    host.minimize            = MinimizeWindow;
     SDL_Texture* logoTexture = nullptr;
     if (const std::optional<logo::Image> image = logo::Decode()) {
         SetWindowIcon(*image);
         const float density = std::max(SDL_GetWindowPixelDensity(g_window), 1.0f);
-        logoTexture = CreateLogoTexture(renderer, *image, kLogoHeight * scale * density);
-        host.logoAspect = static_cast<float>(image->width) / static_cast<float>(image->height);
+        logoTexture         = CreateLogoTexture(renderer, *image, kLogoHeight * scale * density);
+        host.logoAspect     = static_cast<float>(image->width) / static_cast<float>(image->height);
         if (logoTexture) host.logo = static_cast<ImTextureID>(reinterpret_cast<uintptr_t>(logoTexture));
     }
     gui::Init(host, scale, fonts);

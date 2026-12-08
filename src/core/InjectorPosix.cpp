@@ -31,7 +31,7 @@
 
 namespace {
     namespace fs = std::filesystem;
-    using Bytes = resources::Bytes;
+    using Bytes  = resources::Bytes;
 
     constexpr double kAttachTimeoutMs = 5000.0;
     constexpr double kAttachPollMs    = 50.0;
@@ -45,9 +45,7 @@ namespace {
     gamelink::Channel* g_channel = nullptr;
     std::string        g_channelName;
 
-    fs::path LockPath(uint32_t pid) {
-        return platform::CacheDirectory() / ("link-" + std::to_string(pid) + ".lock");
-    }
+    fs::path LockPath(uint32_t pid) { return platform::CacheDirectory() / ("link-" + std::to_string(pid) + ".lock"); }
 
     fs::path PayloadPath(const fs::path& dir, Bytes payload) {
         uint32_t hash = 2166136261u;
@@ -60,7 +58,8 @@ namespace {
     bool FileMatches(const fs::path& path, Bytes payload) {
         std::ifstream file(path, std::ios::binary);
         if (!file) return false;
-        const std::vector<unsigned char> content{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+        const std::vector<unsigned char> content{std::istreambuf_iterator<char>(file),
+                                                 std::istreambuf_iterator<char>()};
         return std::ranges::equal(content, payload);
     }
 
@@ -78,7 +77,7 @@ namespace {
 
     bool EnsurePayload(const fs::path& path, Bytes payload) {
         if (FileMatches(path, payload)) return true;
-        const fs::path temp = path.string() + ".tmp";
+        const fs::path  temp = path.string() + ".tmp";
         std::error_code error;
         if (!WriteBytes(temp, payload)) {
             fs::remove(temp, error);
@@ -89,7 +88,7 @@ namespace {
     }
 
     std::optional<std::string> ProcStatusField(uint32_t pid, const char* field) {
-        std::ifstream status("/proc/" + std::to_string(pid) + "/status");
+        std::ifstream     status("/proc/" + std::to_string(pid) + "/status");
         const std::string prefix = std::string(field) + ":";
         std::string       line;
         while (std::getline(status, line))
@@ -113,8 +112,8 @@ namespace {
     fs::path AttachDirectory(uint32_t pid) {
 #ifdef __APPLE__
         (void)pid;
-        char dir[PATH_MAX] = {};
-        const size_t size = confstr(_CS_DARWIN_USER_TEMP_DIR, dir, sizeof(dir));
+        char         dir[PATH_MAX] = {};
+        const size_t size          = confstr(_CS_DARWIN_USER_TEMP_DIR, dir, sizeof(dir));
         if (size == 0 || size > sizeof(dir)) return "/tmp";
         return dir;
 #else
@@ -124,9 +123,9 @@ namespace {
 
     bool CatchesQuitSignal(uint32_t pid) {
 #ifdef __APPLE__
-        int         mib[] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, static_cast<int>(pid)};
-        kinfo_proc  info{};
-        size_t      size = sizeof(info);
+        int        mib[] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, static_cast<int>(pid)};
+        kinfo_proc info{};
+        size_t     size = sizeof(info);
         if (sysctl(mib, 4, &info, &size, nullptr, 0) != 0 || size == 0) return false;
         return (info.kp_proc.p_sigcatch & sigmask(SIGQUIT)) != 0;
 #else
@@ -176,7 +175,8 @@ namespace {
         return true;
     }
 
-    std::optional<std::string> LoadAgent(const fs::path& socketPath, const fs::path& library, const std::string& options) {
+    std::optional<std::string> LoadAgent(const fs::path& socketPath, const fs::path& library,
+                                         const std::string& options) {
         sockaddr_un       address{};
         const std::string socketText = socketPath.string();
         if (socketText.size() >= sizeof(address.sun_path)) return std::nullopt;
@@ -196,7 +196,8 @@ namespace {
             return std::nullopt;
 
         std::string request;
-        for (const std::string& part : {std::string("1"), std::string("load"), library.string(), std::string("true"), options}) {
+        for (const std::string& part :
+             {std::string("1"), std::string("load"), library.string(), std::string("true"), options}) {
             request += part;
             request += '\0';
         }
@@ -253,7 +254,7 @@ namespace injector {
     }
 
     bool Inject(uint32_t pid, Bytes payload) {
-        const fs::path dir = platform::CacheDirectory();
+        const fs::path  dir = platform::CacheDirectory();
         std::error_code error;
         if (dir.empty()) return false;
         if (fs::create_directories(dir, error)) fs::permissions(dir, fs::perms::owner_all, error);

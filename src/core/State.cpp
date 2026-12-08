@@ -34,51 +34,51 @@ namespace state {
     std::atomic<Language>   language{Language::English};
 
     Settings GetSettings() {
-        std::lock_guard lock(g_mutex);
+        const std::lock_guard lock(g_mutex);
         return g_settings;
     }
 
     void SetSettings(const Settings& s) {
-        std::lock_guard lock(g_mutex);
+        const std::lock_guard lock(g_mutex);
         g_settings = s;
     }
 
     void UpdateSettings(const std::function<void(Settings&)>& fn) {
-        std::lock_guard lock(g_mutex);
+        const std::lock_guard lock(g_mutex);
         fn(g_settings);
     }
 
     void RecordClick(bool left, ClickMark click) {
-        std::lock_guard        lock(g_traceMutex);
+        const std::lock_guard  lock(g_traceMutex);
         std::deque<ClickMark>& trace = left ? g_leftTrace : g_rightTrace;
         trace.push_back(click);
         while (trace.size() > kTraceSize) trace.pop_front();
     }
 
     std::vector<ClickMark> RecentClicks(bool left) {
-        std::lock_guard              lock(g_traceMutex);
+        const std::lock_guard        lock(g_traceMutex);
         const std::deque<ClickMark>& trace = left ? g_leftTrace : g_rightTrace;
         return {trace.begin(), trace.end()};
     }
 
     void RecordHit(double timeMs) {
-        std::lock_guard lock(g_traceMutex);
+        const std::lock_guard lock(g_traceMutex);
         g_hitTrace.push_back(timeMs);
         while (g_hitTrace.size() > kTraceSize) g_hitTrace.pop_front();
     }
 
     std::vector<double> RecentHits() {
-        std::lock_guard lock(g_traceMutex);
+        const std::lock_guard lock(g_traceMutex);
         return {g_hitTrace.begin(), g_hitTrace.end()};
     }
 
     FightStats GetFightStats() {
-        std::lock_guard lock(g_fightMutex);
+        const std::lock_guard lock(g_fightMutex);
         return g_fightStats;
     }
 
     void SetFightStats(const FightStats& stats) {
-        std::lock_guard lock(g_fightMutex);
+        const std::lock_guard lock(g_fightMutex);
         g_fightStats = stats;
     }
 }

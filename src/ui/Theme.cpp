@@ -9,16 +9,15 @@ namespace {
     constexpr float kBaseFontSize = 13.0f;
 
 #if defined(_WIN32)
-    constexpr const char* kFallbackFonts[] = {"C:\\Windows\\Fonts\\segoeui.ttf"};
+    constexpr const char* kFallbackFonts[] = {R"(C:\Windows\Fonts\segoeui.ttf)"};
 #elif defined(__APPLE__)
     constexpr const char* kFallbackFonts[] = {"/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
                                               "/Library/Fonts/Arial Unicode.ttf"};
 #else
-    constexpr const char* kFallbackFonts[] = {"/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
-                                              "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-                                              "/usr/share/fonts/TTF/DejaVuSans.ttf",
-                                              "/usr/share/fonts/google-noto/NotoSans-Regular.ttf",
-                                              "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf"};
+    constexpr const char* kFallbackFonts[] = {
+        "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/TTF/DejaVuSans.ttf", "/usr/share/fonts/google-noto/NotoSans-Regular.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf"};
 #endif
 
     void MergeFallbackFont() {
@@ -37,8 +36,8 @@ namespace {
         ImGuiIO&     io = ImGui::GetIO();
         ImFontConfig cfg;
         cfg.FontDataOwnedByAtlas = false;
-        ImFont* font = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(data.data()), static_cast<int>(data.size()),
-                                                      kBaseFontSize, &cfg);
+        ImFont* font             = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(data.data()),
+                                                                  static_cast<int>(data.size()), kBaseFontSize, &cfg);
         if (!font) return nullptr;
 
         MergeFallbackFont();
@@ -68,7 +67,7 @@ namespace theme {
         st.FrameBorderSize   = 1.0f;
         st.DisabledAlpha     = 0.4f;
 
-        ImVec4* c = st.Colors;
+        ImVec4* c                        = st.Colors;
         c[ImGuiCol_Text]                 = kText;
         c[ImGuiCol_TextDisabled]         = kTextMuted;
         c[ImGuiCol_WindowBg]             = kPage;

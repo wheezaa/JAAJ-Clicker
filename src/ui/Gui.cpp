@@ -10,6 +10,7 @@
 #include <cstring>
 #include <initializer_list>
 #include <iterator>
+#include <numbers>
 #include <optional>
 #include <span>
 #include <string>
@@ -31,32 +32,32 @@
 namespace {
     using strings::T;
 
-    constexpr float  kPi           = 3.14159265f;
-    constexpr float  kHeaderHeight = 56.0f;
-    constexpr float  kPageTop      = 112.0f;
-    constexpr float  kPageX        = 20.0f;
-    constexpr float  kPageWidth    = 720.0f;
-    constexpr float  kGap          = 16.0f;
-    constexpr float  kPad          = 20.0f;
-    constexpr float  kLabelWidth   = 64.0f;
-    constexpr float  kAnimSpeed    = 14.0f;
-    constexpr float  kCpsAnimSpeed = 8.0f;
-    constexpr double kSavedShow    = 1.6;
-    constexpr double kSavedFade    = 0.4;
-    constexpr double kToastSeconds = 2.6;
-    constexpr double kRaysPeriod   = 0.45;
-    constexpr double kPopIn        = 0.18;
-    constexpr double kBurstGapMs   = 600.0;
-    constexpr size_t kGraphSamples = 80;
-    constexpr double kPreviewMs    = 5000.0;
-    constexpr uint32_t kPreviewSeed = 7;
+    constexpr float    kPi           = std::numbers::pi_v<float>;
+    constexpr float    kHeaderHeight = 56.0f;
+    constexpr float    kPageTop      = 112.0f;
+    constexpr float    kPageX        = 20.0f;
+    constexpr float    kPageWidth    = 720.0f;
+    constexpr float    kGap          = 16.0f;
+    constexpr float    kPad          = 20.0f;
+    constexpr float    kLabelWidth   = 64.0f;
+    constexpr float    kAnimSpeed    = 14.0f;
+    constexpr float    kCpsAnimSpeed = 8.0f;
+    constexpr double   kSavedShow    = 1.6;
+    constexpr double   kSavedFade    = 0.4;
+    constexpr double   kToastSeconds = 2.6;
+    constexpr double   kRaysPeriod   = 0.45;
+    constexpr double   kPopIn        = 0.18;
+    constexpr double   kBurstGapMs   = 600.0;
+    constexpr size_t   kGraphSamples = 80;
+    constexpr double   kPreviewMs    = 5000.0;
+    constexpr uint32_t kPreviewSeed  = 7;
 
     enum class Page { Clicker, Spikes, Arena, Settings };
 
     struct Rect {
         ImVec2 min;
         ImVec2 max;
-        bool Contains(float x, float y) const { return x >= min.x && x < max.x && y >= min.y && y < max.y; }
+        bool   Contains(float x, float y) const { return x >= min.x && x < max.x && y >= min.y && y < max.y; }
     };
 
     struct SavedState {
@@ -70,8 +71,8 @@ namespace {
         bool operator==(const SavedState&) const = default;
 
         static SavedState Current() {
-            return {state::GetSettings(), state::leftKey, state::rightKey, state::profileKey, state::language,
-                    profiles::Revision()};
+            return {state::GetSettings(), state::leftKey,  state::rightKey,
+                    state::profileKey,    state::language, profiles::Revision()};
         }
     };
 
@@ -100,7 +101,7 @@ namespace {
 
     float S(float v) { return v * g_scale; }
 
-    ImVec2 V(float x, float y) { return ImVec2(S(x), S(y)); }
+    ImVec2 V(float x, float y) { return {S(x), S(y)}; }
 
     float FontPx(float size) { return S(size * theme::kFontEm); }
 
@@ -109,7 +110,7 @@ namespace {
     }
 
     ImVec4 Mix(const ImVec4& a, const ImVec4& b, float t) {
-        return ImVec4(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.w + (b.w - a.w) * t);
+        return {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.w + (b.w - a.w) * t};
     }
 
     class AlphaScope {
@@ -146,28 +147,22 @@ namespace {
 
     Layers* g_layers = nullptr;
 
-    ImGuiID AnimKey(ImGuiID id, ImGuiID salt) {
-        return id * 31u + salt;
-    }
+    ImGuiID AnimKey(ImGuiID id, ImGuiID salt) { return id * 31u + salt; }
 
     float Animate(ImGuiID key, float target, float speed = kAnimSpeed) {
         ImGuiStorage* store = ImGui::GetStateStorage();
-        float value = store->GetFloat(key, target);
+        float         value = store->GetFloat(key, target);
         value += (target - value) * std::min(1.0f, ImGui::GetIO().DeltaTime * speed);
         if (std::fabs(target - value) < 0.002f) value = target;
         store->SetFloat(key, value);
         return value;
     }
 
-    float Animate(const char* id, float target) {
-        return Animate(AnimKey(ImGui::GetID(id), 0), target);
-    }
+    float Animate(const char* id, float target) { return Animate(AnimKey(ImGui::GetID(id), 0), target); }
 
     enum class Weight { Medium, Semibold };
 
-    ImFont* FontOf(Weight weight) {
-        return weight == Weight::Semibold ? g_fonts.semibold : g_fonts.medium;
-    }
+    ImFont* FontOf(Weight weight) { return weight == Weight::Semibold ? g_fonts.semibold : g_fonts.medium; }
 
     float TextWidth(const char* text, float size, Weight weight = Weight::Medium) {
         return FontOf(weight)->CalcTextSizeA(FontPx(size), FLT_MAX, 0.0f, text).x;
@@ -181,9 +176,7 @@ namespace {
         return FontOf(weight)->GetFontBaked(FontPx(size))->Ascent;
     }
 
-    float TextTop(float boxTop, float boxHeight, float size) {
-        return boxTop + (boxHeight - FontPx(size)) * 0.5f;
-    }
+    float TextTop(float boxTop, float boxHeight, float size) { return boxTop + (boxHeight - FontPx(size)) * 0.5f; }
 
     void PutText(ImDrawList* dl, ImVec2 pos, const char* text, float size, const ImVec4& color,
                  Weight weight = Weight::Medium) {
@@ -239,7 +232,8 @@ namespace {
     void Raised(ImDrawList* dl, ImVec2 a, ImVec2 b, float radius, float hover, float line = theme::kLine) {
         Fill(dl, a, b, Mix(theme::kRaised, theme::kRaisedHover, hover), radius);
         Outline(dl, a, b, theme::Line(line), radius);
-        dl->AddLine(ImVec2(a.x + radius, a.y + 1.5f), ImVec2(b.x - radius, a.y + 1.5f), Col(theme::kWhite, 0.06f), 1.0f);
+        dl->AddLine(ImVec2(a.x + radius, a.y + 1.5f), ImVec2(b.x - radius, a.y + 1.5f), Col(theme::kWhite, 0.06f),
+                    1.0f);
     }
 
     void Card(ImVec2 a, ImVec2 b) {
@@ -261,15 +255,27 @@ namespace {
     }
 
     enum class Icon {
-        ChevronDown, ChevronRight, ChevronLeft, Check, Plus, Minimize, Close,
-        Share, Pencil, Trash, Warning, Info, Pointer, List,
+        ChevronDown,
+        ChevronRight,
+        ChevronLeft,
+        Check,
+        Plus,
+        Minimize,
+        Close,
+        Share,
+        Pencil,
+        Trash,
+        Warning,
+        Info,
+        Pointer,
+        List,
     };
 
     void DrawIcon(ImDrawList* dl, Icon icon, ImVec2 pos, const ImVec4& color, float rotation = 0.0f) {
         const float cs  = std::cos(rotation);
         const float sn  = std::sin(rotation);
         const ImU32 col = Col(color);
-        auto P = [&](float x, float y) {
+        auto        at  = [&](float x, float y) {
             const float dx = x - 8.0f;
             const float dy = y - 8.0f;
             return ImVec2(pos.x + S(8.0f + dx * cs - dy * sn), pos.y + S(8.0f + dx * sn + dy * cs));
@@ -279,52 +285,54 @@ namespace {
             dl->PathStroke(col, S(1.5f), closed ? ImDrawFlags_Closed : ImDrawFlags_None);
         };
         auto line = [&](std::initializer_list<ImVec2> points) { stroke(points, false); };
-        auto dot  = [&](float x, float y) { dl->AddCircleFilled(P(x, y), S(1.0f), col); };
+        auto dot  = [&](float x, float y) { dl->AddCircleFilled(at(x, y), S(1.0f), col); };
 
         switch (icon) {
-        case Icon::ChevronDown:  line({P(4, 6), P(8, 10), P(12, 6)}); break;
-        case Icon::ChevronRight: line({P(6, 4), P(10, 8), P(6, 12)}); break;
-        case Icon::ChevronLeft:  line({P(10, 4), P(6, 8), P(10, 12)}); break;
-        case Icon::Check:        line({P(3.5f, 8.5f), P(6.5f, 11.5f), P(12.5f, 4.5f)}); break;
+        case Icon::ChevronDown:  line({at(4, 6), at(8, 10), at(12, 6)}); break;
+        case Icon::ChevronRight: line({at(6, 4), at(10, 8), at(6, 12)}); break;
+        case Icon::ChevronLeft:  line({at(10, 4), at(6, 8), at(10, 12)}); break;
+        case Icon::Check:        line({at(3.5f, 8.5f), at(6.5f, 11.5f), at(12.5f, 4.5f)}); break;
         case Icon::Plus:
-            line({P(8, 3.5f), P(8, 12.5f)});
-            line({P(3.5f, 8), P(12.5f, 8)});
+            line({at(8, 3.5f), at(8, 12.5f)});
+            line({at(3.5f, 8), at(12.5f, 8)});
             break;
-        case Icon::Minimize: line({P(3.5f, 8), P(12.5f, 8)}); break;
+        case Icon::Minimize: line({at(3.5f, 8), at(12.5f, 8)}); break;
         case Icon::Close:
-            line({P(4, 4), P(12, 12)});
-            line({P(12, 4), P(4, 12)});
+            line({at(4, 4), at(12, 12)});
+            line({at(12, 4), at(4, 12)});
             break;
         case Icon::Share:
-            line({P(5.5f, 6.5f), P(4, 6.5f), P(4, 13), P(12, 13), P(12, 6.5f), P(10.5f, 6.5f)});
-            line({P(8, 2.5f), P(8, 9.5f)});
-            line({P(5.5f, 5), P(8, 2.5f), P(10.5f, 5)});
+            line({at(5.5f, 6.5f), at(4, 6.5f), at(4, 13), at(12, 13), at(12, 6.5f), at(10.5f, 6.5f)});
+            line({at(8, 2.5f), at(8, 9.5f)});
+            line({at(5.5f, 5), at(8, 2.5f), at(10.5f, 5)});
             break;
         case Icon::Pencil:
-            stroke({P(3, 13), P(3.5f, 10.5f), P(10.5f, 3.5f), P(12.5f, 5.5f), P(5.5f, 12.5f)}, true);
-            line({P(9, 5), P(11, 7)});
+            stroke({at(3, 13), at(3.5f, 10.5f), at(10.5f, 3.5f), at(12.5f, 5.5f), at(5.5f, 12.5f)}, true);
+            line({at(9, 5), at(11, 7)});
             break;
         case Icon::Trash:
-            line({P(3, 4.5f), P(13, 4.5f)});
-            line({P(6, 4.5f), P(6, 3), P(10, 3), P(10, 4.5f)});
-            line({P(4.5f, 4.5f), P(5.2f, 13), P(10.8f, 13), P(11.5f, 4.5f)});
+            line({at(3, 4.5f), at(13, 4.5f)});
+            line({at(6, 4.5f), at(6, 3), at(10, 3), at(10, 4.5f)});
+            line({at(4.5f, 4.5f), at(5.2f, 13), at(10.8f, 13), at(11.5f, 4.5f)});
             break;
         case Icon::Warning:
-            stroke({P(8, 2.5f), P(14, 13), P(2, 13)}, true);
-            line({P(8, 6.5f), P(8, 9)});
+            stroke({at(8, 2.5f), at(14, 13), at(2, 13)}, true);
+            line({at(8, 6.5f), at(8, 9)});
             dot(8, 11);
             break;
         case Icon::Info:
-            dl->AddCircle(P(8, 8), S(6.0f), col, 0, S(1.5f));
-            line({P(8, 7.5f), P(8, 11)});
+            dl->AddCircle(at(8, 8), S(6.0f), col, 0, S(1.5f));
+            line({at(8, 7.5f), at(8, 11)});
             dot(8, 5);
             break;
         case Icon::Pointer:
-            stroke({P(4, 2.5f), P(4, 13), P(7, 10.5f), P(9, 14.5f), P(10.8f, 13.6f), P(8.8f, 9.8f), P(12.5f, 9.5f)}, true);
+            stroke(
+                {at(4, 2.5f), at(4, 13), at(7, 10.5f), at(9, 14.5f), at(10.8f, 13.6f), at(8.8f, 9.8f), at(12.5f, 9.5f)},
+                true);
             break;
         case Icon::List:
-            for (float y : {4.5f, 8.0f, 11.5f}) {
-                line({P(6, y), P(13, y)});
+            for (const float y : {4.5f, 8.0f, 11.5f}) {
+                line({at(6, y), at(13, y)});
                 dot(3, y);
             }
             break;
@@ -333,13 +341,14 @@ namespace {
 
     void DrawRays(ImDrawList* dl, ImVec2 pos) {
         const double phase = std::fmod(ImGui::GetTime(), kRaysPeriod) / kRaysPeriod;
-        const float  wave  = static_cast<float>(0.5 - 0.5 * std::cos(phase * 2.0 * 3.141592653589793));
+        const auto   wave  = static_cast<float>(0.5 - 0.5 * std::cos(phase * 2.0 * std::numbers::pi));
         const float  scale = 0.9f + 0.1f * wave;
         const ImU32  col   = Col(theme::kAccent, 0.35f + 0.65f * wave);
-        auto P = [&](float x, float y) {
+        auto         at    = [&](float x, float y) {
             return ImVec2(pos.x + S(10.0f + (x - 10.0f) * scale), pos.y + S(16.0f + (y - 16.0f) * scale));
         };
-        const std::pair<ImVec2, ImVec2> rays[] = {{P(4, 12), P(1, 9)}, {P(10, 8), P(10, 2)}, {P(16, 12), P(19, 9)}};
+        const std::pair<ImVec2, ImVec2> rays[] = {
+            {at(4, 12), at(1, 9)}, {at(10, 8), at(10, 2)}, {at(16, 12), at(19, 9)}};
         for (const auto& [a, b] : rays) {
             dl->AddLine(a, b, col, S(2.0f));
             dl->AddCircleFilled(a, S(1.0f), col);
@@ -366,9 +375,7 @@ namespace {
         return hit;
     }
 
-    float HoverOf(const Hit& hit) {
-        return Animate(AnimKey(hit.id, 1), hit.hovered ? 1.0f : 0.0f);
-    }
+    float HoverOf(const Hit& hit) { return Animate(AnimKey(hit.id, 1), hit.hovered ? 1.0f : 0.0f); }
 
     bool Toggle(const char* id, ImVec2 pos, bool* value) {
         const ImVec2 size = V(40, 24);
@@ -392,46 +399,62 @@ namespace {
         bool wantsEdit = false;
     };
 
-    SliderResult Slider(const char* id, ImVec2 pos, float width, float* lo, float* hi, float vmin, float vmax,
-                        float step, bool fill = true) {
-        const float h   = S(20.0f);
-        const Hit   hit = Press(id, pos, ImVec2(width, h));
-        const float r   = S(7.0f);
-        const float x0  = pos.x + r;
-        const float x1  = pos.x + width - r;
-        const float cy  = pos.y + h * 0.5f;
+    struct SliderTrack {
+        float x0;
+        float x1;
+        float vmin;
+        float vmax;
+        float step;
 
-        auto toX = [&](float v) { return x0 + (x1 - x0) * (v - vmin) / (vmax - vmin); };
-        auto toV = [&](float x) {
+        float ToX(float v) const { return x0 + (x1 - x0) * (v - vmin) / (vmax - vmin); }
+
+        float ToValue(float x) const {
             const float t = std::clamp((x - x0) / (x1 - x0), 0.0f, 1.0f);
             return std::clamp(std::round((vmin + t * (vmax - vmin)) / step) * step, vmin, vmax);
-        };
+        }
+    };
+
+    constexpr int kLowThumb  = 1;
+    constexpr int kHighThumb = 2;
+
+    int NearestThumb(const SliderTrack& track, float mouseX, float lo, const float* hi) {
+        if (!hi) return kLowThumb;
+        if (lo == *hi) return mouseX < track.ToX(lo) ? kLowThumb : kHighThumb;
+        const bool closerToLow = std::fabs(mouseX - track.ToX(lo)) <= std::fabs(mouseX - track.ToX(*hi));
+        return closerToLow ? kLowThumb : kHighThumb;
+    }
+
+    bool DragThumb(const SliderTrack& track, int thumb, float mouseX, float* lo, float* hi) {
+        float  value  = track.ToValue(mouseX);
+        float* target = lo;
+        if (thumb == kLowThumb) {
+            if (hi) value = std::min(value, *hi);
+        } else {
+            value  = std::max(value, *lo);
+            target = hi;
+        }
+        if (value == *target) return false;
+        *target = value;
+        return true;
+    }
+
+    SliderResult Slider(const char* id, ImVec2 pos, float width, float* lo, float* hi, float vmin, float vmax,
+                        float step, bool fill = true) {
+        const float       h   = S(20.0f);
+        const Hit         hit = Press(id, pos, ImVec2(width, h));
+        const float       r   = S(7.0f);
+        const float       cy  = pos.y + h * 0.5f;
+        const SliderTrack track{pos.x + r, pos.x + width - r, vmin, vmax, step};
 
         ImGuiStorage* store   = ImGui::GetStateStorage();
-        const float   mx      = ImGui::GetIO().MousePos.x;
+        const float   mouseX  = ImGui::GetIO().MousePos.x;
         int           grabbed = store->GetInt(hit.id, 0);
-        if (ImGui::IsItemActivated()) {
-            if (!hi) {
-                grabbed = 1;
-            } else {
-                const float dLo = std::fabs(mx - toX(*lo));
-                const float dHi = std::fabs(mx - toX(*hi));
-                grabbed = (*lo == *hi) ? (mx < toX(*lo) ? 1 : 2) : (dLo <= dHi ? 1 : 2);
-            }
-        }
+        if (ImGui::IsItemActivated()) grabbed = NearestThumb(track, mouseX, *lo, hi);
 
         SliderResult result;
         result.wantsEdit = hit.hovered && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
-        if (hit.active && grabbed && ImGui::GetIO().MouseDelta.x != 0.0f) {
-            float v = toV(mx);
-            if (grabbed == 1) {
-                if (hi) v = std::min(v, *hi);
-                if (v != *lo) { *lo = v; result.changed = true; }
-            } else {
-                v = std::max(v, *lo);
-                if (v != *hi) { *hi = v; result.changed = true; }
-            }
-        }
+        if (hit.active && grabbed && ImGui::GetIO().MouseDelta.x != 0.0f)
+            result.changed = DragThumb(track, grabbed, mouseX, lo, hi);
         if (!hit.active) grabbed = 0;
         store->SetInt(hit.id, grabbed);
 
@@ -439,18 +462,18 @@ namespace {
         const float hover = HoverOf(hit);
         Fill(dl, ImVec2(pos.x, cy - S(2.0f)), ImVec2(pos.x + width, cy + S(2.0f)), theme::Line(0.10f), S(2.0f));
         if (fill) {
-            const float from = hi ? toX(*lo) : pos.x;
-            const float to   = hi ? toX(*hi) : toX(*lo);
+            const float from = hi ? track.ToX(*lo) : pos.x;
+            const float to   = track.ToX(hi ? *hi : *lo);
             Fill(dl, ImVec2(from, cy - S(2.0f)), ImVec2(to, cy + S(2.0f)), theme::kAccent, S(2.0f));
         }
         auto thumb = [&](float v, int which) {
-            const float grow = (hit.active && grabbed == which) ? S(1.5f) : S(1.0f) * hover;
-            const ImVec2 c(toX(v), cy);
+            const float  grow = (hit.active && grabbed == which) ? S(1.5f) : S(1.0f) * hover;
+            const ImVec2 c(track.ToX(v), cy);
             dl->AddCircleFilled(c + ImVec2(0.0f, S(1.0f)), r + grow, Col(theme::kShadow, 0.4f));
             dl->AddCircleFilled(c, r + grow, Col(theme::kText));
         };
-        thumb(*lo, 1);
-        if (hi) thumb(*hi, 2);
+        thumb(*lo, kLowThumb);
+        if (hi) thumb(*hi, kHighThumb);
         return result;
     }
 
@@ -475,7 +498,7 @@ namespace {
         switch (kind) {
         case ValueKind::Boost:        return "+" + FormatRange(lo, hi);
         case ValueKind::Milliseconds: return FormatRange(lo, hi) + " ms";
-        case ValueKind::Every: {
+        case ValueKind::Every:        {
             char text[48];
             std::snprintf(text, sizeof(text), T().every, FormatRange(lo, hi).c_str());
             return text;
@@ -522,9 +545,7 @@ namespace {
             Fill(dl, pos, end, Mix(theme::kText, theme::kTextSecondary, 0.15f * hover), r);
             text = theme::kPage;
             break;
-        case Look::Secondary:
-            Raised(dl, pos, end, r, hover);
-            break;
+        case Look::Secondary: Raised(dl, pos, end, r, hover); break;
         case Look::Ghost:
             Fill(dl, pos, end, theme::Line(0.06f * hover), r);
             text = Mix(theme::kTextSecondary, theme::kText, hover);
@@ -560,16 +581,16 @@ namespace {
     }
 
     bool Chip(const char* id, ImVec2 pos, ImVec2 size, const char* label, bool selected) {
-        const Hit   hit   = Press(id, pos, size);
-        const float hover = HoverOf(hit);
-        const float on    = Animate(AnimKey(hit.id, 2), selected ? 1.0f : 0.0f);
-        ImDrawList* dl    = ImGui::GetWindowDrawList();
-        const ImVec2 end  = pos + size;
-        const float  r    = S(8.0f);
+        const Hit    hit   = Press(id, pos, size);
+        const float  hover = HoverOf(hit);
+        const float  on    = Animate(AnimKey(hit.id, 2), selected ? 1.0f : 0.0f);
+        ImDrawList*  dl    = ImGui::GetWindowDrawList();
+        const ImVec2 end   = pos + size;
+        const float  r     = S(8.0f);
 
         Fill(dl, pos, end, theme::Line(0.04f * hover * (1.0f - on)), r);
         if (on > 0.0f) {
-            AlphaScope fade(on);
+            const AlphaScope fade(on);
             Raised(dl, pos, end, r, hover, theme::kChipLine);
         }
         Outline(dl, pos, end, theme::Line(theme::kLine * (1.0f - on)), r);
@@ -608,7 +629,7 @@ namespace {
         for (int i = 0; i < n; ++i) {
             ImGui::PushID(i);
             const ImVec2 a(pos.x + S(4.0f) + (itemW + gap) * static_cast<float>(i), pos.y + S(4.0f));
-            const ImVec2 b = a + ImVec2(itemW, itemHeight);
+            const ImVec2 b     = a + ImVec2(itemW, itemHeight);
             const Hit    hit   = Press("##item", a, b - a);
             const float  hover = HoverOf(hit);
             const bool   on    = i == selected;
@@ -649,7 +670,8 @@ namespace {
 
     float Note(ImDrawList* dl, ImVec2 pos, float width, const char* text) {
         DrawIcon(dl, Icon::Info, pos, theme::kTextMuted);
-        return std::max(S(16.0f), WrapText(dl, pos + V(24, 0), width - S(24.0f), text, 12.0f, 16.0f, theme::kTextMuted));
+        return std::max(S(16.0f),
+                        WrapText(dl, pos + V(24, 0), width - S(24.0f), text, 12.0f, 16.0f, theme::kTextMuted));
     }
 
     void ShowToast(std::string text) {
@@ -657,15 +679,13 @@ namespace {
         g_toastAt = ImGui::GetTime();
     }
 
-    float FadeIn(double age) {
-        return static_cast<float>(std::clamp(age / kPopIn, 0.0, 1.0));
-    }
+    float FadeIn(double age) { return static_cast<float>(std::clamp(age / kPopIn, 0.0, 1.0)); }
 
     void DrawToast() {
         const double age = ImGui::GetTime() - g_toastAt;
         if (g_toast.empty() || age > kToastSeconds) return;
-        const float fadeOut = static_cast<float>(std::clamp((kToastSeconds - age) / 0.3, 0.0, 1.0));
-        AlphaScope  fade(std::min(FadeIn(age), fadeOut));
+        const float      fadeOut = static_cast<float>(std::clamp((kToastSeconds - age) / 0.3, 0.0, 1.0));
+        const AlphaScope fade(std::min(FadeIn(age), fadeOut));
 
         const ImGuiViewport* vp    = ImGui::GetMainViewport();
         ImDrawList*          dl    = ImGui::GetForegroundDrawList();
@@ -682,78 +702,82 @@ namespace {
         WrapText(dl, pos + V(16, 8), textW + 1.0f, g_toast.c_str(), 13.0f, 20.0f, theme::kText);
     }
 
+    struct ValueField {
+        float Settings::* lo   = nullptr;
+        float Settings::* hi   = nullptr;
+        float             vmin = 0.0f;
+        float             vmax = 0.0f;
+    };
+
     struct EditRequest {
-        bool               pending = false;
-        bool               focus   = false;
-        bool               error   = false;
-        std::string        title;
-        float Settings::*  lo   = nullptr;
-        float Settings::*  hi   = nullptr;
-        float              vmin = 0.0f;
-        float              vmax = 0.0f;
-        char               loText[16] = {};
-        char               hiText[16] = {};
+        bool        pending = false;
+        bool        focus   = false;
+        bool        error   = false;
+        std::string title;
+        ValueField  field;
+        char        loText[16] = {};
+        char        hiText[16] = {};
     };
 
     EditRequest g_edit;
 
-    void OpenEdit(const char* title, const Settings& s, float Settings::* lo, float Settings::* hi, float vmin,
-                  float vmax) {
+    void OpenEdit(const char* title, const Settings& s, const ValueField& field) {
         g_edit.pending = true;
         g_edit.focus   = true;
         g_edit.error   = false;
         g_edit.title   = title;
-        g_edit.lo      = lo;
-        g_edit.hi      = hi;
-        g_edit.vmin    = vmin;
-        g_edit.vmax    = vmax;
-        std::snprintf(g_edit.loText, sizeof(g_edit.loText), "%s", FormatValue(s.*lo).c_str());
-        std::snprintf(g_edit.hiText, sizeof(g_edit.hiText), "%s", hi ? FormatValue(s.*hi).c_str() : "");
+        g_edit.field   = field;
+        std::snprintf(g_edit.loText, sizeof(g_edit.loText), "%s", FormatValue(s.*field.lo).c_str());
+        std::snprintf(g_edit.hiText, sizeof(g_edit.hiText), "%s", field.hi ? FormatValue(s.*field.hi).c_str() : "");
     }
 
     bool ParseValue(const char* text, float& out) {
-        std::string copy(text);
-        std::replace(copy.begin(), copy.end(), ',', '.');
-        const size_t first = copy.find_first_not_of(' ');
-        if (first == std::string::npos) return false;
-        copy = copy.substr(first, copy.find_last_not_of(' ') - first + 1);
         char*       end   = nullptr;
-        const float value = std::strtof(copy.c_str(), &end);
-        if (end == copy.c_str() || *end != '\0' || !std::isfinite(value)) return false;
+        const float value = std::strtof(text, &end);
+        if (end == text || *end != '\0' || !std::isfinite(value)) return false;
         out = value;
         return true;
     }
 
     bool ApplyEdit(Settings& s) {
-        float lo = 0.0f;
-        float hi = 0.0f;
-        if (!ParseValue(g_edit.loText, lo) || (g_edit.hi && !ParseValue(g_edit.hiText, hi))) {
+        const ValueField& field = g_edit.field;
+        float             lo    = 0.0f;
+        float             hi    = 0.0f;
+        if (!ParseValue(g_edit.loText, lo) || (field.hi && !ParseValue(g_edit.hiText, hi))) {
             g_edit.error = true;
             return false;
         }
-        lo = limits::Snap(lo, g_edit.vmin, g_edit.vmax);
-        if (g_edit.hi) {
-            hi = limits::Snap(hi, g_edit.vmin, g_edit.vmax);
+        lo = limits::Snap(lo, field.vmin, field.vmax);
+        if (field.hi) {
+            hi = limits::Snap(hi, field.vmin, field.vmax);
             if (hi < lo) std::swap(lo, hi);
-            s.*g_edit.hi = hi;
+            s.*field.hi = hi;
         }
-        s.*g_edit.lo = lo;
+        s.*field.lo = lo;
         return true;
     }
 
-    bool TextField(const char* id, ImVec2 pos, float width, float height, char* buffer, size_t size, const char* hint,
-                   ImGuiInputTextFlags flags, bool& focus, const ImVec4& background, float textSize = 13.0f,
-                   Weight weight = Weight::Medium, ImGuiInputTextCallback callback = nullptr) {
-        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(S(12.0f), (height - FontPx(textSize)) * 0.5f));
+    struct FieldLook {
+        float  height = 32.0f;
+        ImVec4 background;
+        float  textSize = 13.0f;
+        Weight weight   = Weight::Medium;
+    };
+
+    bool TextField(const char* id, ImVec2 pos, float width, std::span<char> buffer, const char* hint,
+                   ImGuiInputTextFlags flags, bool& focus, const FieldLook& look,
+                   ImGuiInputTextCallback callback = nullptr) {
+        const float height = S(look.height);
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(S(12.0f), (height - FontPx(look.textSize)) * 0.5f));
         ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, S(8.0f));
         ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
-        ImGui::PushStyleColor(ImGuiCol_FrameBg, background);
-        ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, background);
-        ImGui::PushStyleColor(ImGuiCol_FrameBgActive, background);
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, look.background);
+        ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, look.background);
+        ImGui::PushStyleColor(ImGuiCol_FrameBgActive, look.background);
         ImGui::PushStyleColor(ImGuiCol_Border, theme::Line(theme::kLineStrong));
         ImGui::PushStyleColor(ImGuiCol_Text, theme::Alpha(theme::kText, g_alpha));
         ImGui::PushStyleColor(ImGuiCol_TextDisabled, theme::kTextMuted);
-        ImGui::PushFont(FontOf(weight), textSize * theme::kFontEm);
+        ImGui::PushFont(FontOf(look.weight), look.textSize * theme::kFontEm);
 
         ImGui::SetCursorScreenPos(pos);
         ImGui::SetNextItemWidth(width);
@@ -761,8 +785,8 @@ namespace {
             ImGui::SetKeyboardFocusHere();
             focus = false;
         }
-        const bool result = hint ? ImGui::InputTextWithHint(id, hint, buffer, size, flags, callback)
-                                 : ImGui::InputText(id, buffer, size, flags, callback);
+        const bool result = hint ? ImGui::InputTextWithHint(id, hint, buffer.data(), buffer.size(), flags, callback)
+                                 : ImGui::InputText(id, buffer.data(), buffer.size(), flags, callback);
 
         ImGui::PopFont();
         ImGui::PopStyleColor(6);
@@ -785,7 +809,7 @@ namespace {
         ImGui::PushStyleColor(ImGuiCol_Border, theme::Line(0.10f));
         const bool open = ImGui::BeginPopupModal("##edit", nullptr,
                                                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
-                                                 ImGuiWindowFlags_NoSavedSettings);
+                                                     ImGuiWindowFlags_NoSavedSettings);
         ImGui::PopStyleColor();
         ImGui::PopStyleVar(3);
         if (!open) return;
@@ -799,14 +823,14 @@ namespace {
         PutLine(dl, origin.x, y, g_edit.title.c_str(), 16.0f, 24.0f, theme::kText, Weight::Semibold);
         y += S(24.0f + 12.0f);
 
-        const bool  range  = g_edit.hi != nullptr;
+        const bool  range  = g_edit.field.hi != nullptr;
         const float fieldW = range ? (width - S(24.0f)) * 0.5f : width;
-        auto field = [&](const char* id, float x, const char* label, char* buffer, bool focus) {
+        auto        field  = [&](const char* id, float x, const char* label, std::span<char> buffer, bool focus) {
             PutLine(dl, x, y, label, 12.0f, 16.0f, theme::kTextSecondary);
             bool wantsFocus = focus;
-            TextField(id, ImVec2(x, y + S(20.0f)), fieldW, S(40.0f), buffer, 16, nullptr,
-                      ImGuiInputTextFlags_CharsDecimal | ImGuiInputTextFlags_AutoSelectAll, wantsFocus, theme::kPage,
-                      16.0f, Weight::Semibold);
+            TextField(id, ImVec2(x, y + S(20.0f)), fieldW, buffer, nullptr,
+                              ImGuiInputTextFlags_CharsDecimal | ImGuiInputTextFlags_AutoSelectAll, wantsFocus,
+                              {40.0f, theme::kPage, 16.0f, Weight::Semibold});
         };
         field("##lo", origin.x, range ? t.minimum : t.value, g_edit.loText, g_edit.focus);
         if (range) {
@@ -818,7 +842,8 @@ namespace {
         y += S(60.0f + 12.0f);
 
         char hint[160];
-        std::snprintf(hint, sizeof(hint), t.editHint, FormatValue(g_edit.vmin).c_str(), FormatValue(g_edit.vmax).c_str());
+        std::snprintf(hint, sizeof(hint), t.editHint, FormatValue(g_edit.field.vmin).c_str(),
+                      FormatValue(g_edit.field.vmax).c_str());
         y += WrapText(dl, ImVec2(origin.x, y), width, hint, 12.0f, 16.0f, theme::kTextMuted);
         if (g_edit.error) {
             y += S(12.0f);
@@ -829,13 +854,11 @@ namespace {
         const float applyW  = ButtonWidth(t.apply, false);
         const float cancelW = ButtonWidth(t.cancel, false);
         const bool  apply   = Button("##apply", ImVec2(origin.x + width - applyW, y), t.apply, Look::Primary);
-        const bool  cancel  = Button("##cancel", ImVec2(origin.x + width - applyW - S(8.0f) - cancelW, y), t.cancel,
-                                     Look::Ghost);
+        const bool  cancel =
+            Button("##cancel", ImVec2(origin.x + width - applyW - S(8.0f) - cancelW, y), t.cancel, Look::Ghost);
 
         const bool enter = ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter);
-        if ((apply || enter) && ApplyEdit(s))
-            ImGui::CloseCurrentPopup();
-        else if (cancel || ImGui::IsKeyPressed(ImGuiKey_Escape))
+        if (((apply || enter) && ApplyEdit(s)) || cancel || ImGui::IsKeyPressed(ImGuiKey_Escape))
             ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
     }
@@ -861,7 +884,7 @@ namespace {
         double hitGapTotal = 0.0;
         int    hitGaps     = 0;
         for (size_t i = 0; i < clicks.size(); ++i) {
-            const bool hit = std::find(hits.begin(), hits.end(), clicks[i].timeMs) != hits.end();
+            const bool hit = std::ranges::find(hits, clicks[i].timeMs) != hits.end();
             if (hit) {
                 ++series.hits;
                 if (previousHit >= 0.0) {
@@ -916,7 +939,7 @@ namespace {
     YScale ScaleFor(const std::vector<float>& values, float low, float high) {
         float lo = low;
         float hi = high;
-        for (float v : values) {
+        for (const float v : values) {
             lo = std::min(lo, v);
             hi = std::max(hi, v);
         }
@@ -926,8 +949,8 @@ namespace {
     void GuideLabels(ImDrawList* dl, float right, float yLow, float yHigh, float low, float high) {
         const std::string highText = FormatValue(high);
         const std::string lowText  = FormatValue(low);
-        PutText(dl, ImVec2(right - TextWidth(highText, 12.0f), yHigh - S(2.0f) - FontPx(12.0f)), highText.c_str(), 12.0f,
-                theme::kTextMuted);
+        PutText(dl, ImVec2(right - TextWidth(highText, 12.0f), yHigh - S(2.0f) - FontPx(12.0f)), highText.c_str(),
+                12.0f, theme::kTextMuted);
         if (low != high)
             PutText(dl, ImVec2(right - TextWidth(lowText, 12.0f), yLow + S(2.0f)), lowText.c_str(), 12.0f,
                     theme::kTextMuted);
@@ -945,13 +968,14 @@ namespace {
     void DrawGraph(ImDrawList* dl, ImVec2 min, ImVec2 max, const ClickSeries& series, float low, float high,
                    size_t slots) {
         const YScale scale = ScaleFor(series.cps, low, high);
-        auto toY = [&](float v) { return max.y - (max.y - min.y) * (v - scale.lo) / (scale.hi - scale.lo); };
+        auto         toY   = [&](float v) { return max.y - (max.y - min.y) * (v - scale.lo) / (scale.hi - scale.lo); };
         Dashed(dl, min.x, max.x, toY(high), theme::Line(0.10f));
         if (low != high) Dashed(dl, min.x, max.x, toY(low), theme::Line(0.10f));
         GuideLabels(dl, max.x, toY(low), toY(high), low, high);
         if (series.cps.size() < 2) return;
 
         std::vector<ImVec2> line;
+        line.reserve(series.cps.size());
         const float step  = (max.x - min.x) / static_cast<float>(std::max<size_t>(slots, 2) - 1);
         const float start = max.x - step * static_cast<float>(series.cps.size() - 1);
         for (size_t i = 0; i < series.cps.size(); ++i)
@@ -970,7 +994,7 @@ namespace {
         dl->AddLine(ImVec2(pos.x, base), ImVec2(pos.x + width, base), Col(theme::Line(theme::kLine)), 1.0f);
 
         const YScale scale = ScaleFor(series.cps, low, high);
-        auto toY = [&](float v) {
+        auto         toY   = [&](float v) {
             return pos.y + plotH - S(4.0f) - (plotH - S(8.0f)) * (v - scale.lo) / (scale.hi - scale.lo);
         };
         Dashed(dl, pos.x, pos.x + width, toY(high), theme::Line(theme::kLineStrong));
@@ -986,6 +1010,7 @@ namespace {
         }
 
         std::vector<ImVec2> line;
+        line.reserve(series.cps.size());
         for (size_t i = 0; i < series.cps.size(); ++i)
             line.emplace_back(pos.x + width * series.timeMs[i] / static_cast<float>(kPreviewMs), toY(series.cps[i]));
         DrawLine(dl, line, series);
@@ -1013,15 +1038,6 @@ namespace {
         {5.0f, 9.0f, 300.0f, 600.0f, 0.0f, 0.5f, 1.5f, 150.0f, true, false, true, true, true},
     };
 
-    bool Matches(const SpikePreset& p, const Settings& s) {
-        return s.spikeHeight == SpikeHeight::AboveMax && s.spikeMinBoost == p.minBoost &&
-               s.spikeMaxBoost == p.maxBoost && s.spikeMinDuration == p.minDuration &&
-               s.spikeMaxDuration == p.maxDuration && s.spikeRamp == p.ramp && s.spikeMinEvery == p.minEvery &&
-               s.spikeMaxEvery == p.maxEvery && s.spikeCooldown == p.cooldown && s.spikeRandom == p.random &&
-               s.spikesOnPlayers == p.onPlayers && s.spikeOpener == p.opener && s.spikeHitSync == p.hitSync &&
-               s.spikeCounter == p.counter;
-    }
-
     void ApplyPreset(const SpikePreset& p, Settings& s) {
         s.spikeHeight      = SpikeHeight::AboveMax;
         s.spikeMinBoost    = p.minBoost;
@@ -1037,6 +1053,12 @@ namespace {
         s.spikeOpener      = p.opener;
         s.spikeHitSync     = p.hitSync;
         s.spikeCounter     = p.counter;
+    }
+
+    bool Matches(const SpikePreset& p, const Settings& s) {
+        Settings preset = s;
+        ApplyPreset(p, preset);
+        return preset == s;
     }
 
     int MatchingPreset(const Settings& s) {
@@ -1056,12 +1078,13 @@ namespace {
     }
 
     std::string HeightText(const Settings& s) {
-        if (s.spikeHeight == SpikeHeight::AboveMax) return FormatKind(ValueKind::Boost, s.spikeMinBoost, &s.spikeMaxBoost);
+        if (s.spikeHeight == SpikeHeight::AboveMax)
+            return FormatKind(ValueKind::Boost, s.spikeMinBoost, &s.spikeMaxBoost);
         return FormatRange(s.spikeMinTarget, &s.spikeMaxTarget) + " CPS";
     }
 
     struct Preview {
-        bool        valid     = false;
+        bool        valid = false;
         Settings    settings;
         double      latencyMs = 0.0;
         ClickSeries with;
@@ -1084,12 +1107,13 @@ namespace {
         without.spikes.enabled = false;
         const SimulatedFight a = SimulateFight(with, latency, kPreviewMs, kPreviewSeed);
         const SimulatedFight b = SimulateFight(without, latency, kPreviewMs, kPreviewSeed);
-        g_preview = {true, s, latency, Series(a.clicks, a.hits, a.clicks.size()), Series(b.clicks, b.hits, b.clicks.size())};
+        g_preview              = {true, s, latency, Series(a.clicks, a.hits, a.clicks.size()),
+                                  Series(b.clicks, b.hits, b.clicks.size())};
     }
 
     struct LinkView {
-        const char* label;
-        const char* body;
+        const char* label = nullptr;
+        const char* body  = nullptr;
         ImVec4      color;
     };
 
@@ -1141,18 +1165,19 @@ namespace {
         Fill(dl, pos, end, Mix(theme::kRaised, theme::kRaisedHover, HoverOf(hit)), r);
         Outline(dl, pos, end, binding ? theme::kAccent : theme::Line(0.10f), r);
         dl->AddLine(ImVec2(pos.x + r, end.y - 1.5f), ImVec2(end.x - r, end.y - 1.5f), Col(theme::kShadow, 0.4f), 1.0f);
-        const ImVec4 color = binding ? theme::kAccent : vk ? theme::kText : theme::kTextMuted;
+        ImVec4 color = vk ? theme::kText : theme::kTextMuted;
+        if (binding) color = theme::kAccent;
         PutCentered(dl, pos, end, label.c_str(), textSize, color, Weight::Semibold);
     }
 
     char                g_nameBuffer[profiles::kMaxNameLength + 1] = {};
-    profiles::NameError g_nameError  = profiles::NameError::None;
-    bool                g_focusName  = false;
-    char                g_codeBuffer[512] = {};
-    bool                g_importOpen  = false;
-    char                g_importBuffer[512] = {};
-    const char*         g_importError = nullptr;
-    bool                g_focusImport = false;
+    profiles::NameError g_nameError                                = profiles::NameError::None;
+    bool                g_focusName                                = false;
+    char                g_codeBuffer[512]                          = {};
+    bool                g_importOpen                               = false;
+    char                g_importBuffer[512]                        = {};
+    const char*         g_importError                              = nullptr;
+    bool                g_focusImport                              = false;
 
     enum class RowMode { Normal, Share, Rename, Delete };
 
@@ -1187,7 +1212,8 @@ namespace {
         const strings::Text&           t      = T();
         const std::vector<std::string> names  = profiles::Names();
         const int                      active = profiles::ActiveIndex();
-        const float width = std::max(S(264.0f), S(8.0f + 12.0f + 16.0f + 8.0f + 12.0f) + TextWidth(t.newFromCurrent, 14.0f));
+        const float                    width =
+            std::max(S(264.0f), S(8.0f + 12.0f + 16.0f + 8.0f + 12.0f) + TextWidth(t.newFromCurrent, 14.0f));
 
         ImGui::SetNextWindowPos(anchor, ImGuiCond_Always, ImVec2(1.0f, 0.0f));
         ImGui::SetNextWindowSize(ImVec2(width, 0.0f));
@@ -1229,8 +1255,8 @@ namespace {
         }
 
         y += S(4.0f);
-        dl->AddLine(ImVec2(origin.x + S(8.0f), std::floor(y) + 0.5f), ImVec2(origin.x + inner - S(8.0f), std::floor(y) + 0.5f),
-                    Col(theme::Line(theme::kLine)), 1.0f);
+        dl->AddLine(ImVec2(origin.x + S(8.0f), std::floor(y) + 0.5f),
+                    ImVec2(origin.x + inner - S(8.0f), std::floor(y) + 0.5f), Col(theme::Line(theme::kLine)), 1.0f);
         y += S(5.0f);
 
         auto action = [&](const char* id, Icon icon, const char* label, const ImVec4& color) {
@@ -1281,10 +1307,10 @@ namespace {
     void SavedBadge(ImDrawList* dl, float right, float centerY) {
         const double age = ImGui::GetTime() - g_savedAt;
         if (age > kSavedShow + kSavedFade) return;
-        const float fadeOut = static_cast<float>(std::clamp(1.0 - (age - kSavedShow) / kSavedFade, 0.0, 1.0));
-        AlphaScope  fade(std::min(FadeIn(age), fadeOut));
-        const char* text = T().saved;
-        const float x    = right - TextWidth(text, 12.0f);
+        const float      fadeOut = static_cast<float>(std::clamp(1.0 - (age - kSavedShow) / kSavedFade, 0.0, 1.0));
+        const AlphaScope fade(std::min(FadeIn(age), fadeOut));
+        const char*      text = T().saved;
+        const float      x    = right - TextWidth(text, 12.0f);
         PutLine(dl, x, centerY - S(10.0f), text, 12.0f, 20.0f, theme::kTextSecondary);
         DrawIcon(dl, Icon::Check, ImVec2(x - S(20.0f), centerY - S(8.0f)), theme::kTextSecondary);
     }
@@ -1315,19 +1341,20 @@ namespace {
         const int                      active = profiles::ActiveIndex();
         const bool                     none   = active == profiles::kNone;
         const char*                    name   = none ? t.noProfile : names[active].c_str();
-        const float labelW  = TextWidth(t.profile, 13.0f);
-        const float nameW   = std::min(TextWidth(name, 13.0f, Weight::Semibold), S(160.0f));
+        const float                    labelW = TextWidth(t.profile, 13.0f);
+        const float                    nameW  = std::min(TextWidth(name, 13.0f, Weight::Semibold), S(160.0f));
         const float profileW = std::max(S(152.0f), S(12.0f + 8.0f + 8.0f + 16.0f + 8.0f) + labelW + nameW);
         right -= profileW;
         {
             const ImVec2 a(right, top);
-            const ImVec2 b = a + ImVec2(profileW, S(32.0f));
+            const ImVec2 b   = a + ImVec2(profileW, S(32.0f));
             const Hit    hit = Press("##profile", a, b - a);
             Raised(dl, a, b, S(8.0f), HoverOf(hit));
             PutLine(dl, a.x + S(12.0f), a.y + S(6.0f), t.profile, 13.0f, 20.0f, theme::kTextMuted);
             const float nameX = a.x + S(20.0f) + labelW;
             dl->PushClipRect(ImVec2(nameX, a.y), ImVec2(b.x - S(32.0f), b.y), true);
-            PutLine(dl, nameX, a.y + S(6.0f), name, 13.0f, 20.0f, none ? theme::kTextMuted : theme::kText, Weight::Semibold);
+            PutLine(dl, nameX, a.y + S(6.0f), name, 13.0f, 20.0f, none ? theme::kTextMuted : theme::kText,
+                    Weight::Semibold);
             dl->PopClipRect();
             DrawIcon(dl, Icon::ChevronDown, ImVec2(b.x - S(24.0f), a.y + S(8.0f)), theme::kTextMuted);
             if (hit.clicked) ImGui::OpenPopup("##profilemenu");
@@ -1362,15 +1389,15 @@ namespace {
             const char* label;
             Page        page;
         };
-        const Tab    tabs[] = {{t.tabClicker, Page::Clicker}, {t.tabArena, Page::Arena}, {t.tabSettings, Page::Settings}};
-        ImDrawList*  dl     = ImGui::GetWindowDrawList();
+        const Tab tabs[] = {{t.tabClicker, Page::Clicker}, {t.tabArena, Page::Arena}, {t.tabSettings, Page::Settings}};
+        ImDrawList*  dl  = ImGui::GetWindowDrawList();
         const ImVec2 origin = ImGui::GetWindowPos();
         float        x      = origin.x + S(kPageX);
         const float  y      = origin.y + S(68.0f);
 
         for (const Tab& tab : tabs) {
             ImGui::PushID(static_cast<int>(tab.page));
-            const float  w        = TextWidth(tab.label, 14.0f, Weight::Semibold) + S(32.0f);
+            const float  w = TextWidth(tab.label, 14.0f, Weight::Semibold) + S(32.0f);
             const ImVec2 a(x, y);
             const ImVec2 b        = a + ImVec2(w, S(32.0f));
             const Hit    hit      = Press("##tab", a, b - a);
@@ -1388,19 +1415,19 @@ namespace {
         }
     }
 
-    float RangeRow(const char* id, float x, float y, float width, const char* label, Settings& s, float Settings::* lo,
-                   float Settings::* hi, float vmin, float vmax, const char* editTitle) {
+    float RangeRow(const char* id, float x, float y, float width, const char* label, Settings& s,
+                   const ValueField& field, const char* editTitle) {
         ImDrawList* dl = ImGui::GetWindowDrawList();
         PutLine(dl, x, y + S(4.0f), label, 13.0f, 20.0f, theme::kTextSecondary);
-        const std::string text = FormatKind(ValueKind::Plain, s.*lo, hi ? &(s.*hi) : nullptr);
+        const std::string text = FormatKind(ValueKind::Plain, s.*field.lo, field.hi ? &(s.*field.hi) : nullptr);
         const float       vw   = ValueWidth(text);
         const float       sx   = x + S(kLabelWidth + 12.0f);
         const float       sw   = x + width - vw - S(12.0f) - sx;
         ImGui::PushID(id);
-        const SliderResult slider = Slider("##slider", ImVec2(sx, y + S(4.0f)), sw, &(s.*lo), hi ? &(s.*hi) : nullptr,
-                                           vmin, vmax, 1.0f);
+        const SliderResult slider = Slider("##slider", ImVec2(sx, y + S(4.0f)), sw, &(s.*field.lo),
+                                           field.hi ? &(s.*field.hi) : nullptr, field.vmin, field.vmax, 1.0f);
         if (ValueButton("##value", ImVec2(x + width - vw, y), vw, text) || slider.wantsEdit)
-            OpenEdit(editTitle, s, lo, hi, vmin, vmax);
+            OpenEdit(editTitle, s, field);
         ImGui::PopID();
         return S(28.0f);
     }
@@ -1423,7 +1450,11 @@ namespace {
         PutText(dl, ImVec2(unitX, baseline - Ascent(13.0f)), "CPS", 13.0f, theme::kTextSecondary);
         if (clicking) DrawRays(dl, ImVec2(unitX + TextWidth("CPS", 13.0f) + S(8.0f), y + S(8.0f)));
 
-        const char* status = !enabled ? t.off : clicking ? t.clicking : left ? t.holdLeft : t.holdRight;
+        const char* status = left ? t.holdLeft : t.holdRight;
+        if (!enabled)
+            status = t.off;
+        else if (clicking)
+            status = t.clicking;
         PutText(dl, ImVec2(x + width - TextWidth(status, 12.0f), baseline - Ascent(12.0f)), status, 12.0f,
                 theme::kTextSecondary);
     }
@@ -1463,7 +1494,7 @@ namespace {
         const float chipW = (width - S(4.0f) * static_cast<float>(n - 1)) / static_cast<float>(n);
         for (int i = 0; i < n; ++i) {
             ImGui::PushID(i);
-            const uint8_t bit = static_cast<uint8_t>(1u << i);
+            const auto bit = static_cast<uint8_t>(1u << i);
             if (Chip("##item", ImVec2(x + (chipW + S(4.0f)) * static_cast<float>(i), y), ImVec2(chipW, S(32.0f)),
                      strings::ItemLabel(categories[i].category), (mask & bit) != 0))
                 mask = static_cast<uint8_t>(mask ^ bit);
@@ -1499,21 +1530,22 @@ namespace {
         result.height = h;
         ImGui::PushID(id);
         if (!valueText.empty())
-            result.valueClicked = ValueButton("##value", ImVec2(toggleX - S(12.0f) - vw, pos.y + (h - S(28.0f)) * 0.5f), vw,
-                                              valueText);
+            result.valueClicked =
+                ValueButton("##value", ImVec2(toggleX - S(12.0f) - vw, pos.y + (h - S(28.0f)) * 0.5f), vw, valueText);
         Toggle("##toggle", ImVec2(toggleX, pos.y + (h - S(24.0f)) * 0.5f), value);
         ImGui::PopID();
         return result;
     }
 
     float MoreBlock(Settings& s, ImDrawList* dl, float x, float y, float width, bool linked) {
-        const strings::Text& t     = T();
-        const float          top   = y;
-        const char*          label = g_moreOpen ? t.fewer : t.more;
+        const strings::Text& t      = T();
+        const float          top    = y;
+        const char*          label  = g_moreOpen ? t.fewer : t.more;
         const float          labelW = TextWidth(label, 13.0f, Weight::Semibold);
-        const Hit            hit   = Press("##more", ImVec2(x, y), ImVec2(labelW + S(24.0f), S(32.0f)));
-        const float          hover = HoverOf(hit);
-        PutLine(dl, x, y + S(6.0f), label, 13.0f, 20.0f, Mix(theme::kTextSecondary, theme::kText, hover), Weight::Semibold);
+        const Hit            hit    = Press("##more", ImVec2(x, y), ImVec2(labelW + S(24.0f), S(32.0f)));
+        const float          hover  = HoverOf(hit);
+        PutLine(dl, x, y + S(6.0f), label, 13.0f, 20.0f, Mix(theme::kTextSecondary, theme::kText, hover),
+                Weight::Semibold);
         const float turn = Animate(AnimKey(hit.id, 3), g_moreOpen ? 1.0f : 0.0f);
         DrawIcon(dl, Icon::ChevronDown, ImVec2(x + labelW + S(8.0f), y + S(8.0f)), theme::kTextMuted, turn * kPi);
         if (hit.clicked) g_moreOpen = !g_moreOpen;
@@ -1526,10 +1558,10 @@ namespace {
         const float pw       = width - S(32.0f);
         y += S(12.0f);
 
-        const SwitchRowResult jitter = SwitchRow("##jitter", ImVec2(px, y), pw, t.jitter, t.jitterHint, theme::kTextMuted,
-                                                 &s.jitter, FormatValue(s.jitterStrength));
+        const SwitchRowResult jitter = SwitchRow("##jitter", ImVec2(px, y), pw, t.jitter, t.jitterHint,
+                                                 theme::kTextMuted, &s.jitter, FormatValue(s.jitterStrength));
         if (jitter.valueClicked)
-            OpenEdit(t.editJitter, s, &Settings::jitterStrength, nullptr, limits::kMinJitter, limits::kMaxJitter);
+            OpenEdit(t.editJitter, s, {&Settings::jitterStrength, nullptr, limits::kMinJitter, limits::kMaxJitter});
         y += jitter.height + S(12.0f);
 
         const SwitchRowResult inventory =
@@ -1537,8 +1569,8 @@ namespace {
                       linked ? theme::kTextMuted : theme::kWarningText, &s.inventory,
                       FormatRange(s.inventoryMinCps, &s.inventoryMaxCps));
         if (inventory.valueClicked)
-            OpenEdit(t.editInventory, s, &Settings::inventoryMinCps, &Settings::inventoryMaxCps, limits::kMinCps,
-                     limits::kMaxCps);
+            OpenEdit(t.editInventory, s,
+                     {&Settings::inventoryMinCps, &Settings::inventoryMaxCps, limits::kMinCps, limits::kMaxCps});
         y += inventory.height + S(12.0f);
 
         y += SwitchRow("##breakblocks", ImVec2(px, y), pw, t.breakBlocks, linked ? t.breakBlocksHint : t.needsLink,
@@ -1550,11 +1582,11 @@ namespace {
     }
 
     float ColumnCard(Settings& s, bool left, ImVec2 pos, float width, bool linked) {
-        const strings::Text& t     = T();
-        ImDrawList*          dl    = ImGui::GetWindowDrawList();
-        const float          x     = pos.x + S(kPad);
-        const float          inner = width - S(kPad * 2.0f);
-        float                y     = pos.y + S(kPad);
+        const strings::Text& t       = T();
+        ImDrawList*          dl      = ImGui::GetWindowDrawList();
+        const float          x       = pos.x + S(kPad);
+        const float          inner   = width - S(kPad * 2.0f);
+        float                y       = pos.y + S(kPad);
         bool&                enabled = left ? s.leftEnabled : s.rightEnabled;
         ImGui::PushID(left ? "left" : "right");
 
@@ -1563,8 +1595,8 @@ namespace {
         const int         vk     = left ? state::leftKey.load() : state::rightKey.load();
         const std::string key    = KeyLabel(target, vk, false);
         PutLine(dl, x, y, title, 16.0f, 24.0f, theme::kText, Weight::Semibold);
-        KeyCap("##key", ImVec2(x + TextWidth(title, 16.0f, Weight::Semibold) + S(8.0f), y), KeyCapWidth(key, 12.0f, S(24.0f)),
-               S(24.0f), 12.0f, key, target, vk);
+        KeyCap("##key", ImVec2(x + TextWidth(title, 16.0f, Weight::Semibold) + S(8.0f), y),
+               KeyCapWidth(key, 12.0f, S(24.0f)), S(24.0f), 12.0f, key, target, vk);
         Toggle("##on", ImVec2(x + inner - S(40.0f), y), &enabled);
         y += S(24.0f + 8.0f);
 
@@ -1572,10 +1604,11 @@ namespace {
         y += S(48.0f + 20.0f);
 
         {
-            AlphaScope dim(0.4f + 0.6f * Animate("##dim", enabled ? 1.0f : 0.0f));
+            const AlphaScope dim(0.4f + 0.6f * Animate("##dim", enabled ? 1.0f : 0.0f));
             if (left) {
-                y += RangeRow("##range", x, y, inner, t.range, s, &Settings::leftMinCps, &Settings::leftMaxCps,
-                              limits::kMinCps, limits::kMaxCps, t.editLeft);
+                y += RangeRow("##range", x, y, inner, t.range, s,
+                              {&Settings::leftMinCps, &Settings::leftMaxCps, limits::kMinCps, limits::kMaxCps},
+                              t.editLeft);
                 y += S(16.0f);
                 y += SpikesRow(s, dl, x, y, inner);
                 y += S(16.0f);
@@ -1583,17 +1616,16 @@ namespace {
                 y += S(16.0f);
                 y += MoreBlock(s, dl, x, y, inner, linked);
             } else {
-                y += RangeRow("##range", x, y, inner, t.range, s, &Settings::rightMinCps, &Settings::rightMaxCps,
-                              limits::kMinCps, limits::kMaxCps, t.editRight);
+                y += RangeRow("##range", x, y, inner, t.range, s,
+                              {&Settings::rightMinCps, &Settings::rightMaxCps, limits::kMinCps, limits::kMaxCps},
+                              t.editRight);
                 y += S(16.0f);
                 y += ItemsBlock(dl, x, y, inner, items::kRightCategories, s.rightItemMask, linked);
-                const auto rod = std::find_if(std::begin(items::kRightCategories), std::end(items::kRightCategories),
-                                              [](const items::CategoryInfo& c) { return c.category == items::Category::FishingRod; });
-                const auto rodBit = static_cast<uint8_t>(1u << (rod - std::begin(items::kRightCategories)));
-                if (s.rightItemMask & rodBit) {
+                if (s.rightItemMask & items::kRodBit) {
                     y += S(16.0f);
-                    y += RangeRow("##rod", x, y, inner, t.rod, s, &Settings::rodMinCps, &Settings::rodMaxCps,
-                                  limits::kMinCps, limits::kMaxCps, t.editRod);
+                    y += RangeRow("##rod", x, y, inner, t.rod, s,
+                                  {&Settings::rodMinCps, &Settings::rodMaxCps, limits::kMinCps, limits::kMaxCps},
+                                  t.editRod);
                 }
                 y += S(16.0f);
                 y += Note(dl, ImVec2(x, y), inner, t.safeItems);
@@ -1612,10 +1644,10 @@ namespace {
         return std::max(left, right);
     }
 
-    float StackedRow(const char* id, float x, float y, float width, const char* label, Settings& s, float Settings::* lo,
-                     float Settings::* hi, float vmin, float vmax, ValueKind kind, float step, bool fill = true) {
+    float StackedRow(const char* id, float x, float y, float width, const char* label, Settings& s,
+                     const ValueField& field, ValueKind kind, float step, bool fill = true) {
         ImDrawList*       dl   = ImGui::GetWindowDrawList();
-        const std::string text = FormatKind(kind, s.*lo, hi ? &(s.*hi) : nullptr);
+        const std::string text = FormatKind(kind, s.*field.lo, field.hi ? &(s.*field.hi) : nullptr);
         const float       tw   = TextWidth(text, 13.0f, Weight::Semibold);
         PutLine(dl, x, y, label, 13.0f, 20.0f, theme::kTextSecondary);
         ImGui::PushID(id);
@@ -1623,10 +1655,11 @@ namespace {
         const float hover = HoverOf(hit);
         if (hit.hovered) ImGui::SetMouseCursor(ImGuiMouseCursor_TextInput);
         Tip(T().clickToType);
-        PutLine(dl, x + width - tw, y, text.c_str(), 13.0f, 20.0f, Mix(theme::kText, theme::kAccent, hover), Weight::Semibold);
-        const SliderResult slider = Slider("##slider", ImVec2(x, y + S(24.0f)), width, &(s.*lo), hi ? &(s.*hi) : nullptr,
-                                           vmin, vmax, step, fill);
-        if (hit.clicked || slider.wantsEdit) OpenEdit(label, s, lo, hi, vmin, vmax);
+        PutLine(dl, x + width - tw, y, text.c_str(), 13.0f, 20.0f, Mix(theme::kText, theme::kAccent, hover),
+                Weight::Semibold);
+        const SliderResult slider = Slider("##slider", ImVec2(x, y + S(24.0f)), width, &(s.*field.lo),
+                                           field.hi ? &(s.*field.hi) : nullptr, field.vmin, field.vmax, step, fill);
+        if (hit.clicked || slider.wantsEdit) OpenEdit(label, s, field);
         ImGui::PopID();
         return S(44.0f);
     }
@@ -1647,23 +1680,29 @@ namespace {
         y += S(36.0f + 16.0f);
 
         if (s.spikeHeight == SpikeHeight::AboveMax)
-            y += StackedRow("##boost", x, y, inner, t.height, s, &Settings::spikeMinBoost, &Settings::spikeMaxBoost,
-                            limits::kMinBoost, limits::kMaxBoost, ValueKind::Boost, 1.0f);
+            y += StackedRow("##boost", x, y, inner, t.height, s,
+                            {&Settings::spikeMinBoost, &Settings::spikeMaxBoost, limits::kMinBoost, limits::kMaxBoost},
+                            ValueKind::Boost, 1.0f);
         else
-            y += StackedRow("##target", x, y, inner, t.height, s, &Settings::spikeMinTarget, &Settings::spikeMaxTarget,
-                            limits::kMinCps, limits::kMaxCps, ValueKind::Plain, 1.0f);
+            y += StackedRow("##target", x, y, inner, t.height, s,
+                            {&Settings::spikeMinTarget, &Settings::spikeMaxTarget, limits::kMinCps, limits::kMaxCps},
+                            ValueKind::Plain, 1.0f);
         y += S(16.0f);
-        y += StackedRow("##duration", x, y, inner, t.duration, s, &Settings::spikeMinDuration, &Settings::spikeMaxDuration,
-                        limits::kMinDuration, limits::kMaxDuration, ValueKind::Milliseconds, 10.0f);
+        y += StackedRow(
+            "##duration", x, y, inner, t.duration, s,
+            {&Settings::spikeMinDuration, &Settings::spikeMaxDuration, limits::kMinDuration, limits::kMaxDuration},
+            ValueKind::Milliseconds, 10.0f);
         y += S(16.0f);
-        y += StackedRow("##ramp", x, y, inner, t.ramp, s, &Settings::spikeRamp, nullptr, limits::kMinRamp,
-                        limits::kMaxRamp, ValueKind::Ramp, 10.0f);
+        y += StackedRow("##ramp", x, y, inner, t.ramp, s,
+                        {&Settings::spikeRamp, nullptr, limits::kMinRamp, limits::kMaxRamp}, ValueKind::Ramp, 10.0f);
         y += S(16.0f);
-        y += StackedRow("##every", x, y, inner, t.frequency, s, &Settings::spikeMinEvery, &Settings::spikeMaxEvery,
-                        limits::kMinEvery, limits::kMaxEvery, ValueKind::Every, 0.5f);
+        y += StackedRow("##every", x, y, inner, t.frequency, s,
+                        {&Settings::spikeMinEvery, &Settings::spikeMaxEvery, limits::kMinEvery, limits::kMaxEvery},
+                        ValueKind::Every, 0.5f);
         y += S(16.0f);
-        y += StackedRow("##cooldown", x, y, inner, t.cooldown, s, &Settings::spikeCooldown, nullptr, limits::kMinCooldown,
-                        limits::kMaxCooldown, ValueKind::Milliseconds, 50.0f);
+        y += StackedRow("##cooldown", x, y, inner, t.cooldown, s,
+                        {&Settings::spikeCooldown, nullptr, limits::kMinCooldown, limits::kMaxCooldown},
+                        ValueKind::Milliseconds, 50.0f);
         y += S(kPad);
         return y - pos.y;
     }
@@ -1678,19 +1717,22 @@ namespace {
         PutLine(dl, x, y, t.triggers, 14.0f, 20.0f, theme::kText, Weight::Semibold);
         y += S(20.0f + 4.0f + 12.0f);
 
-        y += SwitchRow("##random", ImVec2(x, y), inner, t.random, t.randomHint, theme::kTextMuted, &s.spikeRandom).height;
+        y += SwitchRow("##random", ImVec2(x, y), inner, t.random, t.randomHint, theme::kTextMuted, &s.spikeRandom)
+                 .height;
         y += S(12.0f);
         {
-            AlphaScope dim(0.4f + 0.6f * Animate("##randomdim", s.spikeRandom ? 1.0f : 0.0f));
+            const AlphaScope dim(0.4f + 0.6f * Animate("##randomdim", s.spikeRandom ? 1.0f : 0.0f));
             y += SwitchRow("##onplayers", ImVec2(x + S(16.0f), y), inner - S(16.0f), t.onPlayers, t.onPlayersHint,
                            theme::kTextMuted, &s.spikesOnPlayers)
                      .height;
         }
         y += S(12.0f);
-        y += SwitchRow("##opener", ImVec2(x, y), inner, t.opener, t.openerHint, theme::kTextMuted, &s.spikeOpener).height;
-        y += S(12.0f);
-        y += SwitchRow("##hitreset", ImVec2(x, y), inner, t.hitReset, t.hitResetHint, theme::kTextMuted, &s.spikeHitSync)
+        y += SwitchRow("##opener", ImVec2(x, y), inner, t.opener, t.openerHint, theme::kTextMuted, &s.spikeOpener)
                  .height;
+        y += S(12.0f);
+        y +=
+            SwitchRow("##hitreset", ImVec2(x, y), inner, t.hitReset, t.hitResetHint, theme::kTextMuted, &s.spikeHitSync)
+                .height;
         y += S(12.0f);
         y += SwitchRow("##counter", ImVec2(x, y), inner, t.counter, t.counterHint, theme::kTextMuted, &s.spikeCounter)
                  .height;
@@ -1700,9 +1742,10 @@ namespace {
         dl->AddLine(ImVec2(x, lineY), ImVec2(x + inner, lineY), Col(theme::Line(theme::kLine)), 1.0f);
         y += S(12.0f);
         {
-            AlphaScope dim(0.4f + 0.6f * Animate("##timingdim", s.spikeHitSync ? 1.0f : 0.0f));
-            y += StackedRow("##timing", x, y, inner, t.hitResetTiming, s, &Settings::spikeSyncOffset, nullptr,
-                            limits::kMinSyncOffset, limits::kMaxSyncOffset, ValueKind::Offset, 5.0f, false);
+            const AlphaScope dim(0.4f + 0.6f * Animate("##timingdim", s.spikeHitSync ? 1.0f : 0.0f));
+            y += StackedRow("##timing", x, y, inner, t.hitResetTiming, s,
+                            {&Settings::spikeSyncOffset, nullptr, limits::kMinSyncOffset, limits::kMaxSyncOffset},
+                            ValueKind::Offset, 5.0f, false);
         }
         y += S(kPad);
         return y - pos.y;
@@ -1742,11 +1785,13 @@ namespace {
                       static_cast<int>(std::lround(g_preview.with.hitGapMs)));
         PutLine(dl, x, y, stat, 13.0f, 20.0f, theme::kText, Weight::Semibold);
         char versus[96];
-        std::snprintf(versus, sizeof(versus), t.withoutSpikes, static_cast<int>(std::lround(g_preview.without.hitGapMs)));
+        std::snprintf(versus, sizeof(versus), t.withoutSpikes,
+                      static_cast<int>(std::lround(g_preview.without.hitGapMs)));
         PutLine(dl, x + TextWidth(stat, 13.0f, Weight::Semibold) + S(12.0f), y, versus, 13.0f, 20.0f,
                 theme::kTextSecondary);
         char latency[64];
-        std::snprintf(latency, sizeof(latency), state::GetFightStats().latencyMeasured ? t.latencyValue : t.latencyDefault,
+        std::snprintf(latency, sizeof(latency),
+                      state::GetFightStats().latencyMeasured ? t.latencyValue : t.latencyDefault,
                       static_cast<int>(std::lround(g_preview.latencyMs)));
         PutLine(dl, x + inner - TextWidth(latency, 12.0f), y, latency, 12.0f, 20.0f, theme::kTextMuted);
         y += S(20.0f + kPad);
@@ -1764,7 +1809,8 @@ namespace {
         const float textW  = width - S(32.0f + 12.0f + 12.0f + 40.0f);
         const float introH = WrapHeight(textW, t.spikesIntro, 13.0f, 20.0f);
         const float headH  = S(28.0f) + introH;
-        if (IconButton("##back", ImVec2(origin.x, y + (headH - S(32.0f)) * 0.5f), Icon::ChevronLeft, t.tabClicker, true))
+        if (IconButton("##back", ImVec2(origin.x, y + (headH - S(32.0f)) * 0.5f), Icon::ChevronLeft, t.tabClicker,
+                       true))
             g_page = Page::Clicker;
         PutLine(dl, textX, y, t.spikes, 20.0f, 28.0f, theme::kText, Weight::Semibold);
         WrapText(dl, ImVec2(textX, y + S(28.0f)), textW, t.spikesIntro, 13.0f, 20.0f, theme::kTextSecondary);
@@ -1773,7 +1819,7 @@ namespace {
 
         if (!linked) y += Warning(dl, ImVec2(origin.x, y), width, t.spikesNoLink) + S(16.0f);
 
-        AlphaScope dim(0.4f + 0.6f * Animate("##spikesdim", s.leftSpikes ? 1.0f : 0.0f));
+        const AlphaScope  dim(0.4f + 0.6f * Animate("##spikesdim", s.leftSpikes ? 1.0f : 0.0f));
         const int         match     = MatchingPreset(s);
         const SegmentItem presets[] = {
             {t.light, t.lightDesc}, {t.combo, t.comboDesc}, {t.aggressive, t.aggressiveDesc}, {t.custom, t.customDesc}};
@@ -1827,29 +1873,33 @@ namespace {
 
     float Tiles(ImDrawList* dl, ImVec2 pos, float width, int columns, std::span<const TileSpec> tiles, float valueSize,
                 float valueLine, ImVec2 pad) {
-        const float gap   = S(8.0f);
-        const float tileW = (width - gap * static_cast<float>(columns - 1)) / static_cast<float>(columns);
+        const float gap    = S(8.0f);
+        const float tileW  = (width - gap * static_cast<float>(columns - 1)) / static_cast<float>(columns);
         float       labelH = S(16.0f);
         for (const TileSpec& tile : tiles)
-            labelH = std::max(labelH, WrapHeight(tileW - pad.x * 2.0f - (tile.dot ? S(10.0f) : 0.0f), tile.label, 12.0f, 16.0f));
+            labelH = std::max(
+                labelH, WrapHeight(tileW - pad.x * 2.0f - (tile.dot ? S(10.0f) : 0.0f), tile.label, 12.0f, 16.0f));
         const float tileH = pad.y * 2.0f + S(valueLine) + labelH;
         const int   rows  = (static_cast<int>(tiles.size()) + columns - 1) / columns;
 
         for (size_t i = 0; i < tiles.size(); ++i) {
             const int    col = static_cast<int>(i) % columns;
             const int    row = static_cast<int>(i) / columns;
-            const ImVec2 a(pos.x + (tileW + gap) * static_cast<float>(col), pos.y + (tileH + gap) * static_cast<float>(row));
+            const ImVec2 a(pos.x + (tileW + gap) * static_cast<float>(col),
+                           pos.y + (tileH + gap) * static_cast<float>(row));
             const ImVec2 b = a + ImVec2(tileW, tileH);
             Fill(dl, a, b, theme::kPage, S(10.0f));
             Outline(dl, a, b, theme::Line(theme::kCardLine), S(10.0f));
-            PutLine(dl, a.x + pad.x, a.y + pad.y, tiles[i].value.c_str(), valueSize, valueLine, theme::kText, Weight::Semibold);
-            float labelX = a.x + pad.x;
+            PutLine(dl, a.x + pad.x, a.y + pad.y, tiles[i].value.c_str(), valueSize, valueLine, theme::kText,
+                    Weight::Semibold);
+            float       labelX = a.x + pad.x;
             const float labelY = a.y + pad.y + S(valueLine);
             if (tiles[i].dot) {
                 dl->AddCircleFilled(ImVec2(labelX + S(3.0f), labelY + S(8.0f)), S(3.0f), Col(*tiles[i].dot));
                 labelX += S(10.0f);
             }
-            WrapText(dl, ImVec2(labelX, labelY), b.x - pad.x - labelX, tiles[i].label, 12.0f, 16.0f, theme::kTextSecondary);
+            WrapText(dl, ImVec2(labelX, labelY), b.x - pad.x - labelX, tiles[i].label, 12.0f, 16.0f,
+                     theme::kTextSecondary);
         }
         return tileH * static_cast<float>(rows) + gap * static_cast<float>(rows - 1);
     }
@@ -1868,8 +1918,8 @@ namespace {
 
         const ImVec2 a(x, y);
         const ImVec2 b = a + ImVec2(inner, S(224.0f));
-        const Hit    pad = Press("##pad", a, b - a, ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight);
-        TestTarget   target = TestTarget::None;
+        const Hit  pad = Press("##pad", a, b - a, ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight);
+        TestTarget target = TestTarget::None;
         if (pad.active) {
             if (ImGui::IsMouseDown(ImGuiMouseButton_Left))
                 target = TestTarget::Left;
@@ -1891,7 +1941,8 @@ namespace {
             const float startX = (a.x + b.x - labelW - S(24.0f)) * 0.5f;
             const float cy     = (a.y + b.y) * 0.5f;
             DrawIcon(dl, Icon::Pointer, ImVec2(startX, cy - S(8.0f)), theme::kTextSecondary);
-            PutLine(dl, startX + S(24.0f), cy - S(10.0f), t.holdHere, 14.0f, 20.0f, theme::kTextSecondary, Weight::Semibold);
+            PutLine(dl, startX + S(24.0f), cy - S(10.0f), t.holdHere, 14.0f, 20.0f, theme::kTextSecondary,
+                    Weight::Semibold);
         }
         y += S(224.0f + 16.0f);
 
@@ -1918,16 +1969,16 @@ namespace {
         const float resetW = ButtonWidth(t.reset, false);
         const float textW  = inner - resetW - S(8.0f);
         PutLine(dl, x, y, t.fightStats, 16.0f, 24.0f, theme::kText, Weight::Semibold);
-        const float introH = WrapText(dl, ImVec2(x, y + S(24.0f)), textW, t.fightStatsIntro, 13.0f, 20.0f,
-                                      theme::kTextSecondary);
+        const float introH =
+            WrapText(dl, ImVec2(x, y + S(24.0f)), textW, t.fightStatsIntro, 13.0f, 20.0f, theme::kTextSecondary);
         if (Button("##reset", ImVec2(x + inner - resetW, y), t.reset, Look::Secondary)) state::fightStatsReset = true;
         y += std::max(S(24.0f) + introH, S(32.0f)) + S(16.0f);
 
         if (!linked) y += Warning(dl, ImVec2(x, y), inner, t.statsNoLink) + S(16.0f);
 
         const FightStats f = state::GetFightStats();
-        char rate[16];
-        char gap[16];
+        char             rate[16];
+        char             gap[16];
         if (f.clicksOnTarget > 0)
             std::snprintf(rate, sizeof(rate), "%.0f%%", 100.0 * f.hits / f.clicksOnTarget);
         else
@@ -1943,13 +1994,13 @@ namespace {
             {std::to_string(f.bestCombo), t.bestCombo, nullptr},
         };
         {
-            AlphaScope dim(linked ? 1.0f : 0.45f);
+            const AlphaScope dim(linked ? 1.0f : 0.45f);
             y += Tiles(dl, ImVec2(x, y), inner, 2, tiles, 24.0f, 32.0f, V(16, 12));
         }
 
         if (linked) {
             y += S(16.0f);
-            const double latency = f.latencyMs > 0.0 ? f.latencyMs : 100.0;
+            const double latency = CurrentLatency();
             char         text[64];
             std::snprintf(text, sizeof(text), f.latencyMeasured ? t.latencyValue : t.latencyDefault,
                           static_cast<int>(std::lround(latency)));
@@ -1965,11 +2016,11 @@ namespace {
     }
 
     float ArenaPage(const Settings& s, ImVec2 origin, bool linked) {
-        const float total  = S(kPageWidth) - S(kGap);
-        const float testW  = std::round(total * 1.35f / 2.35f);
-        const float statsW = total - testW;
+        const float  total    = S(kPageWidth) - S(kGap);
+        const float  testW    = std::round(total * 1.35f / 2.35f);
+        const float  statsW   = total - testW;
         const ImVec2 statsPos = origin + ImVec2(testW + S(kGap), 0.0f);
-        const float h = std::max(TestCard(s, origin, testW), StatsCard(statsPos, statsW, linked));
+        const float  h        = std::max(TestCard(s, origin, testW), StatsCard(statsPos, statsW, linked));
         Card(origin, origin + ImVec2(testW, h));
         Card(statsPos, statsPos + ImVec2(statsW, h));
         return h;
@@ -2002,7 +2053,7 @@ namespace {
             return;
         }
         const std::vector<std::string> names = profiles::Names();
-        char message[160];
+        char                           message[160];
         std::snprintf(message, sizeof(message), t.imported,
                       index < static_cast<int>(names.size()) ? names[index].c_str() : profile->name.c_str());
         ShowToast(message);
@@ -2019,8 +2070,8 @@ namespace {
         y += S(12.0f);
         PutLine(dl, px, y, t.importLabel, 12.0f, 16.0f, theme::kTextSecondary);
         y += S(20.0f);
-        const bool entered = TextField("##importcode", ImVec2(px, y), pw, S(32.0f), g_importBuffer, sizeof(g_importBuffer),
-                                       "JAAJ1-…", ImGuiInputTextFlags_EnterReturnsTrue, g_focusImport, theme::kCard);
+        const bool entered = TextField("##importcode", ImVec2(px, y), pw, g_importBuffer, "JAAJ1-…",
+                                       ImGuiInputTextFlags_EnterReturnsTrue, g_focusImport, {32.0f, theme::kCard});
         if (ImGui::IsItemEdited()) g_importError = nullptr;
         y += S(32.0f);
         if (g_importError) {
@@ -2031,7 +2082,8 @@ namespace {
         const float importW = ButtonWidth(t.importButton, false);
         const float cancelW = ButtonWidth(t.cancel, false);
         const bool  doIt    = Button("##doimport", ImVec2(px + pw - importW, y), t.importButton, Look::Primary);
-        const bool  cancel  = Button("##cancelimport", ImVec2(px + pw - importW - S(8.0f) - cancelW, y), t.cancel, Look::Ghost);
+        const bool  cancel =
+            Button("##cancelimport", ImVec2(px + pw - importW - S(8.0f) - cancelW, y), t.cancel, Look::Ghost);
         y += S(32.0f + 12.0f);
         Inset(ImVec2(x, top), ImVec2(x + width, y));
         if (doIt || entered) DoImport();
@@ -2043,8 +2095,8 @@ namespace {
         const strings::Text& t   = T();
         const float          top = y;
         y += S(24.0f);
-        y += WrapText(dl, ImVec2(x + S(16.0f), y), width - S(32.0f), t.noProfileYet, 13.0f, 20.0f, theme::kTextSecondary,
-                      Weight::Medium, true);
+        y += WrapText(dl, ImVec2(x + S(16.0f), y), width - S(32.0f), t.noProfileYet, 13.0f, 20.0f,
+                      theme::kTextSecondary, Weight::Medium, true);
         y += S(12.0f);
         const float buttonW = ButtonWidth(t.createProfile, true);
         if (Button("##create", ImVec2(x + (width - buttonW) * 0.5f, y), t.createProfile, Look::Primary, Icon::Plus))
@@ -2055,116 +2107,133 @@ namespace {
     }
 
     Settings ProfileSettings(int index) {
-        int                                active = profiles::kNone;
-        const std::vector<profiles::Profile> list = profiles::Snapshot(active);
+        int                                  active = profiles::kNone;
+        const std::vector<profiles::Profile> list   = profiles::Snapshot(active);
         if (index == active) return state::GetSettings();
         return index < static_cast<int>(list.size()) ? list[index].settings : state::GetSettings();
     }
 
-    float ProfileRow(int index, const std::string& name, bool isActive, ImDrawList* dl, float x, float y, float width) {
+    float RenameRow(int index, ImDrawList* dl, float x, float y, float width) {
+        const strings::Text& t       = T();
+        const float          top     = y;
+        const float          saveW   = ButtonWidth(t.save, false);
+        const bool           entered = TextField("##name", ImVec2(x, y), width - saveW - S(8.0f), g_nameBuffer, nullptr,
+                                                 ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackCharFilter,
+                                                 g_focusName, {32.0f, theme::kPage, 14.0f}, FilterNameChar);
+        const bool           save    = Button("##save", ImVec2(x + width - saveW, y), t.save, Look::Primary);
+        y += S(32.0f);
+        if (entered || save) {
+            g_nameError = profiles::Rename(index, g_nameBuffer);
+            if (g_nameError == profiles::NameError::None) g_rowMode = RowMode::Normal;
+        }
+        if (ImGui::IsKeyPressed(ImGuiKey_Escape)) g_rowMode = RowMode::Normal;
+        if (const char* error = NameErrorText(g_nameError)) {
+            y += S(4.0f);
+            y += WrapText(dl, ImVec2(x, y), width, error, 12.0f, 16.0f, theme::kNegativeText);
+        }
+        y += S(4.0f);
+        y += WrapText(dl, ImVec2(x, y), width, t.renameHint, 12.0f, 16.0f, theme::kTextMuted);
+        y += S(8.0f);
+        return y - top;
+    }
+
+    float DeleteRow(int index, const std::string& name, ImDrawList* dl, float x, float y, float width) {
+        const strings::Text& t       = T();
+        const float          removeW = ButtonWidth(t.remove, false);
+        const float          cancelW = ButtonWidth(t.cancel, false);
+        const float          textW   = width - removeW - cancelW - S(16.0f);
+        char                 title[96];
+        std::snprintf(title, sizeof(title), t.deleteTitle, name.c_str());
+        const float bodyH   = WrapHeight(textW, t.deleteBody, 12.0f, 16.0f);
+        const float h       = std::max(S(20.0f) + bodyH, S(32.0f));
+        const float textTop = y + (h - S(20.0f) - bodyH) * 0.5f;
+        dl->PushClipRect(ImVec2(x, y), ImVec2(x + textW, y + h), true);
+        PutLine(dl, x, textTop, title, 14.0f, 20.0f, theme::kText, Weight::Semibold);
+        dl->PopClipRect();
+        WrapText(dl, ImVec2(x, textTop + S(20.0f)), textW, t.deleteBody, 12.0f, 16.0f, theme::kTextSecondary);
+        const float buttonY = y + (h - S(32.0f)) * 0.5f;
+        const bool  remove  = Button("##remove", ImVec2(x + width - removeW, buttonY), t.remove, Look::Danger);
+        const bool  cancel =
+            Button("##cancel", ImVec2(x + width - removeW - S(8.0f) - cancelW, buttonY), t.cancel, Look::Ghost);
+        if (cancel) g_rowMode = RowMode::Normal;
+        if (remove) {
+            profiles::Remove(index);
+            char message[96];
+            std::snprintf(message, sizeof(message), t.deleted, name.c_str());
+            ShowToast(message);
+            g_rowMode  = RowMode::Normal;
+            g_rowIndex = -1;
+        }
+        return h + S(4.0f);
+    }
+
+    float SharePanel(int index, const std::string& name, ImDrawList* dl, float x, float y, float width) {
         const strings::Text& t    = T();
         const float          top  = y;
-        const RowMode        mode = g_rowIndex == index ? g_rowMode : RowMode::Normal;
-        const float          rx   = x + S(12.0f);
-        const float          rw   = width - S(16.0f);
+        const std::string    code = profilecode::Encode({name, ProfileSettings(index)});
+        std::snprintf(g_codeBuffer, sizeof(g_codeBuffer), "%s", code.c_str());
+        y += S(8.0f);
+        y += WrapText(dl, ImVec2(x, y), width, t.shareHint, 12.0f, 16.0f, theme::kTextSecondary);
+        y += S(4.0f);
+        const float copyW = ButtonWidth(t.copy, false);
+        bool        focus = false;
+        TextField("##code", ImVec2(x, y), width - copyW - S(8.0f), g_codeBuffer, nullptr,
+                  ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_AutoSelectAll, focus, {32.0f, theme::kPage});
+        if (Button("##copy", ImVec2(x + width - copyW, y), t.copy, Look::Secondary)) {
+            ImGui::SetClipboardText(g_codeBuffer);
+            ShowToast(t.copied);
+        }
+        y += S(32.0f + 8.0f);
+        return y - top;
+    }
+
+    void SelectRowMode(int index, RowMode mode) {
+        const bool alreadyOpen = g_rowIndex == index && g_rowMode == mode;
+        g_rowMode              = alreadyOpen ? RowMode::Normal : mode;
+        g_rowIndex             = index;
+    }
+
+    float NormalRow(int index, const std::string& name, bool isActive, ImDrawList* dl, float x, float y, float width) {
+        const strings::Text& t      = T();
+        const float          top    = y;
+        const float          iconsW = S(32.0f * 3.0f);
+        const float          badgeW = isActive ? TextWidth(t.active, 12.0f) + S(8.0f) : 0.0f;
+        const float          nameW  = width - iconsW - badgeW;
+        const Hit            pick   = Press("##pick", ImVec2(x, y), ImVec2(nameW, S(32.0f)));
+        dl->PushClipRect(ImVec2(x, y), ImVec2(x + nameW, y + S(32.0f)), true);
+        PutLine(dl, x, y + S(6.0f), name.c_str(), 14.0f, 20.0f,
+                isActive || pick.hovered ? theme::kText : theme::kTextSecondary,
+                isActive ? Weight::Semibold : Weight::Medium);
+        dl->PopClipRect();
+        if (pick.clicked && !isActive) profiles::Activate(index);
+        if (isActive) PutLine(dl, x + nameW, y + S(6.0f), t.active, 12.0f, 20.0f, theme::kTextMuted);
+
+        const float iconsX = x + width - iconsW;
+        if (IconButton("##share", ImVec2(iconsX, y), Icon::Share, t.share, false, 6.0f))
+            SelectRowMode(index, RowMode::Share);
+        if (IconButton("##rename", ImVec2(iconsX + S(32.0f), y), Icon::Pencil, t.rename, false, 6.0f))
+            StartRename(index);
+        if (IconButton("##delete", ImVec2(iconsX + S(64.0f), y), Icon::Trash, t.remove, false, 6.0f))
+            SelectRowMode(index, RowMode::Delete);
+        y += S(32.0f);
+
+        if (g_rowMode == RowMode::Share && g_rowIndex == index) y += SharePanel(index, name, dl, x, y, width - S(4.0f));
+        y += S(4.0f);
+        return y - top;
+    }
+
+    float ProfileRow(int index, const std::string& name, bool isActive, ImDrawList* dl, float x, float y, float width) {
+        const float   top  = y;
+        const RowMode mode = g_rowIndex == index ? g_rowMode : RowMode::Normal;
+        const float   rx   = x + S(12.0f);
+        const float   rw   = width - S(16.0f);
         ImGui::PushID(index);
         y += S(4.0f);
 
-        if (mode == RowMode::Rename) {
-            const float saveW   = ButtonWidth(t.save, false);
-            const bool  entered = TextField("##name", ImVec2(rx, y), rw - saveW - S(8.0f), S(32.0f),
-                                            g_nameBuffer, sizeof(g_nameBuffer), nullptr,
-                                            ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackCharFilter,
-                                            g_focusName, theme::kPage, 14.0f, Weight::Medium, FilterNameChar);
-            const bool save = Button("##save", ImVec2(rx + rw - saveW, y), t.save, Look::Primary);
-            y += S(32.0f);
-            if (entered || save) {
-                g_nameError = profiles::Rename(index, g_nameBuffer);
-                if (g_nameError == profiles::NameError::None) g_rowMode = RowMode::Normal;
-            }
-            if (ImGui::IsKeyPressed(ImGuiKey_Escape)) g_rowMode = RowMode::Normal;
-            if (const char* error = NameErrorText(g_nameError)) {
-                y += S(4.0f);
-                y += WrapText(dl, ImVec2(rx, y), rw, error, 12.0f, 16.0f, theme::kNegativeText);
-            }
-            y += S(4.0f);
-            y += WrapText(dl, ImVec2(rx, y), rw, t.renameHint, 12.0f, 16.0f, theme::kTextMuted);
-            y += S(8.0f);
-        } else if (mode == RowMode::Delete) {
-            const float removeW = ButtonWidth(t.remove, false);
-            const float cancelW = ButtonWidth(t.cancel, false);
-            const float textW   = rw - removeW - cancelW - S(16.0f);
-            char        title[96];
-            std::snprintf(title, sizeof(title), t.deleteTitle, name.c_str());
-            const float bodyH = WrapHeight(textW, t.deleteBody, 12.0f, 16.0f);
-            const float h     = std::max(S(20.0f) + bodyH, S(32.0f));
-            const float textTop = y + (h - S(20.0f) - bodyH) * 0.5f;
-            dl->PushClipRect(ImVec2(rx, y), ImVec2(rx + textW, y + h), true);
-            PutLine(dl, rx, textTop, title, 14.0f, 20.0f, theme::kText, Weight::Semibold);
-            dl->PopClipRect();
-            WrapText(dl, ImVec2(rx, textTop + S(20.0f)), textW, t.deleteBody, 12.0f, 16.0f, theme::kTextSecondary);
-            const float buttonY = y + (h - S(32.0f)) * 0.5f;
-            const bool  remove  = Button("##remove", ImVec2(rx + rw - removeW, buttonY), t.remove, Look::Danger);
-            const bool  cancel  = Button("##cancel", ImVec2(rx + rw - removeW - S(8.0f) - cancelW, buttonY), t.cancel,
-                                         Look::Ghost);
-            y += h + S(4.0f);
-            if (cancel) g_rowMode = RowMode::Normal;
-            if (remove) {
-                profiles::Remove(index);
-                char message[96];
-                std::snprintf(message, sizeof(message), t.deleted, name.c_str());
-                ShowToast(message);
-                g_rowMode  = RowMode::Normal;
-                g_rowIndex = -1;
-            }
-        } else {
-            const float iconsW = S(32.0f * 3.0f);
-            const float badgeW = isActive ? TextWidth(t.active, 12.0f) + S(8.0f) : 0.0f;
-            const float nameW  = rw - iconsW - badgeW;
-            const Hit   pick   = Press("##pick", ImVec2(rx, y), ImVec2(nameW, S(32.0f)));
-            dl->PushClipRect(ImVec2(rx, y), ImVec2(rx + nameW, y + S(32.0f)), true);
-            PutLine(dl, rx, y + S(6.0f), name.c_str(), 14.0f, 20.0f,
-                    isActive || pick.hovered ? theme::kText : theme::kTextSecondary,
-                    isActive ? Weight::Semibold : Weight::Medium);
-            dl->PopClipRect();
-            if (pick.clicked && !isActive) profiles::Activate(index);
-            if (isActive) PutLine(dl, rx + nameW, y + S(6.0f), t.active, 12.0f, 20.0f, theme::kTextMuted);
-
-            const float iconsX = rx + rw - iconsW;
-            if (IconButton("##share", ImVec2(iconsX, y), Icon::Share, t.share, false, 6.0f)) {
-                if (mode == RowMode::Share) {
-                    g_rowMode = RowMode::Normal;
-                } else {
-                    g_rowMode  = RowMode::Share;
-                    g_rowIndex = index;
-                    const std::string code = profilecode::Encode({name, ProfileSettings(index)});
-                    std::snprintf(g_codeBuffer, sizeof(g_codeBuffer), "%s", code.c_str());
-                }
-            }
-            if (IconButton("##rename", ImVec2(iconsX + S(32.0f), y), Icon::Pencil, t.rename, false, 6.0f))
-                StartRename(index);
-            if (IconButton("##delete", ImVec2(iconsX + S(64.0f), y), Icon::Trash, t.remove, false, 6.0f)) {
-                g_rowMode  = RowMode::Delete;
-                g_rowIndex = index;
-            }
-            y += S(32.0f);
-
-            if (mode == RowMode::Share) {
-                y += S(8.0f);
-                y += WrapText(dl, ImVec2(rx, y), rw - S(4.0f), t.shareHint, 12.0f, 16.0f, theme::kTextSecondary);
-                y += S(4.0f);
-                const float copyW = ButtonWidth(t.copy, false);
-                bool        focus = false;
-                TextField("##code", ImVec2(rx, y), rw - S(4.0f) - copyW - S(8.0f), S(32.0f), g_codeBuffer,
-                          sizeof(g_codeBuffer), nullptr, ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_AutoSelectAll,
-                          focus, theme::kPage);
-                if (Button("##copy", ImVec2(rx + rw - S(4.0f) - copyW, y), t.copy, Look::Secondary)) {
-                    ImGui::SetClipboardText(g_codeBuffer);
-                    ShowToast(t.copied);
-                }
-                y += S(32.0f + 8.0f);
-            }
-            y += S(4.0f);
+        switch (mode) {
+        case RowMode::Rename: y += RenameRow(index, dl, rx, y, rw); break;
+        case RowMode::Delete: y += DeleteRow(index, name, dl, rx, y, rw); break;
+        default:              y += NormalRow(index, name, isActive, dl, rx, y, rw); break;
         }
 
         const ImVec2 a(x, top);
@@ -2266,7 +2335,7 @@ namespace {
         PutLine(dl, x, y, t.language, 16.0f, 24.0f, theme::kText, Weight::Semibold);
         y += S(24.0f + 12.0f);
         const SegmentItem languages[] = {{"English", nullptr}, {"Français", nullptr}};
-        const int picked = Segment("##language", ImVec2(x, y), inner, S(32.0f), languages,
+        const int         picked      = Segment("##language", ImVec2(x, y), inner, S(32.0f), languages,
                                    state::language == Language::French ? 1 : 0, theme::kPage, S(10.0f), 14.0f);
         if (picked >= 0) state::language = picked == 1 ? Language::French : Language::English;
         y += S(40.0f + kPad);
@@ -2275,21 +2344,22 @@ namespace {
     }
 
     float SettingsPage(ImVec2 origin) {
-        const float width = (S(kPageWidth) - S(kGap)) * 0.5f;
-        const float left  = ProfilesCard(origin, width);
+        const float  width = (S(kPageWidth) - S(kGap)) * 0.5f;
+        const float  left  = ProfilesCard(origin, width);
         const ImVec2 right = origin + ImVec2(width + S(kGap), 0.0f);
-        const float keys  = KeysCard(right, width);
-        const float lang  = LanguageCard(right + ImVec2(0.0f, keys + S(kGap)), width);
+        const float  keys  = KeysCard(right, width);
+        const float  lang  = LanguageCard(right + ImVec2(0.0f, keys + S(kGap)), width);
         return std::max(left, keys + S(kGap) + lang);
     }
 
     void PageArea(Settings& s, bool linked) {
-        const ImGuiViewport* vp = ImGui::GetMainViewport();
-        const char* ids[] = {"##clickerpage", "##spikespage", "##arenapage", "##settingspage"};
+        const ImGuiViewport* vp    = ImGui::GetMainViewport();
+        const char*          ids[] = {"##clickerpage", "##spikespage", "##arenapage", "##settingspage"};
         ImGui::SetCursorScreenPos(ImVec2(vp->Pos.x, vp->Pos.y + S(kPageTop)));
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-        const bool visible = ImGui::BeginChild(ids[static_cast<int>(g_page)], ImVec2(vp->Size.x, vp->Size.y - S(kPageTop)),
-                                               ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
+        const bool visible =
+            ImGui::BeginChild(ids[static_cast<int>(g_page)], ImVec2(vp->Size.x, vp->Size.y - S(kPageTop)),
+                              ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
         ImGui::PopStyleVar();
         if (visible) {
             const ImVec2 origin = ImGui::GetCursorScreenPos() + ImVec2(S(kPageX), 0.0f);
@@ -2331,7 +2401,7 @@ namespace gui {
 
     bool IsDragArea(float x, float y) {
         if (g_popupOpen || y < 0.0f || y >= g_headerBottom) return false;
-        return std::none_of(g_clickable.begin(), g_clickable.end(), [&](const Rect& r) { return r.Contains(x, y); });
+        return std::ranges::none_of(g_clickable, [&](const Rect& r) { return r.Contains(x, y); });
     }
 
     void Render() {
@@ -2344,7 +2414,7 @@ namespace gui {
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
         ImGui::Begin("##main", nullptr,
                      ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
-                     ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollWithMouse);
+                         ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollWithMouse);
         ImGui::PopStyleVar();
 
         if (const BindTarget rejected = state::bindRejected.exchange(BindTarget::None); rejected != BindTarget::None) {
@@ -2368,7 +2438,10 @@ namespace gui {
             (ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGui::IsMouseClicked(ImGuiMouseButton_Right)))
             state::binding = BindTarget::None;
 
-        if (profiles::Revision() == revision && !(s == before)) state::SetSettings(s);
+        if (profiles::Revision() == revision && !(s == before))
+            state::UpdateSettings([&](Settings& live) {
+                if (live == before) live = s;
+            });
         SaveIfChanged();
         g_popupOpen = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
 

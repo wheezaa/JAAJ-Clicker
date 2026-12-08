@@ -5,15 +5,15 @@
 #include "core/Timer.h"
 
 namespace {
-    constexpr double    kPollMs           = 2.0;
-    constexpr double    kIdlePollMs       = 50.0;
-    constexpr uint64_t  kResolveRetryMs   = 1000;
-    constexpr jint      kMaxMissDelay     = 10;
-    constexpr jint      kBlockHitOrdinal  = 1;
-    constexpr jint      kHotbarSize       = 9;
-    constexpr double    kTargetMemoryMs   = 3000.0;
-    constexpr jint      kLocalFrameSize   = 64;
-    constexpr char      kGameThreadName[] = "Client thread";
+    constexpr double   kPollMs           = 2.0;
+    constexpr double   kIdlePollMs       = 50.0;
+    constexpr uint64_t kResolveRetryMs   = 1000;
+    constexpr jint     kMaxMissDelay     = 10;
+    constexpr jint     kBlockHitOrdinal  = 1;
+    constexpr jint     kHotbarSize       = 9;
+    constexpr double   kTargetMemoryMs   = 3000.0;
+    constexpr jint     kLocalFrameSize   = 64;
+    constexpr char     kGameThreadName[] = "Client thread";
 
     struct GameNames {
         const char* minecraftClass;
@@ -64,12 +64,12 @@ namespace {
 
         ~Session() {
             if (!env_) return;
-            if (minecraft_)            env_->DeleteGlobalRef(minecraft_);
-            if (classClass_)           env_->DeleteGlobalRef(classClass_);
-            if (itemClass_)            env_->DeleteGlobalRef(itemClass_);
+            if (minecraft_) env_->DeleteGlobalRef(minecraft_);
+            if (classClass_) env_->DeleteGlobalRef(classClass_);
+            if (itemClass_) env_->DeleteGlobalRef(itemClass_);
             if (containerScreenClass_) env_->DeleteGlobalRef(containerScreenClass_);
-            if (playerClass_)          env_->DeleteGlobalRef(playerClass_);
-            if (target_)               env_->DeleteGlobalRef(target_);
+            if (playerClass_) env_->DeleteGlobalRef(playerClass_);
+            if (target_) env_->DeleteGlobalRef(target_);
             vm_->DetachCurrentThread();
         }
 
@@ -77,8 +77,8 @@ namespace {
         Session& operator=(const Session&) = delete;
 
         void Run() {
-            PreciseTimer timer;
-            uint64_t     nextResolve = 0;
+            const PreciseTimer timer;
+            uint64_t           nextResolve = 0;
             SetStatus(gamelink::Status::Waiting);
 
             while (!ShouldUnload()) {
@@ -98,9 +98,7 @@ namespace {
     private:
         enum class Resolve { Found, Retry, Unsupported };
 
-        void SetStatus(gamelink::Status status) {
-            channel_.status = static_cast<uint32_t>(status);
-        }
+        void SetStatus(gamelink::Status status) { channel_.status = static_cast<uint32_t>(status); }
 
         bool ShouldUnload() const {
             return channel_.unload || TickMs() - channel_.heartbeat > gamelink::kHeartbeatTimeoutMs;
@@ -118,14 +116,14 @@ namespace {
 
         void ClearMissDelay() {
             const jint delay = env_->GetIntField(minecraft_, missDelay_);
-            if (delay > 0 && delay <= kMaxMissDelay)
-                env_->SetIntField(minecraft_, missDelay_, 0);
+            if (delay > 0 && delay <= kMaxMissDelay) env_->SetIntField(minecraft_, missDelay_, 0);
         }
 
         void PublishGameState() {
-            jobject    screen      = env_->GetObjectField(minecraft_, screen_);
-            const bool inMenu      = screen != nullptr;
-            const bool inContainer = inMenu && (!containerScreenClass_ || env_->IsInstanceOf(screen, containerScreenClass_));
+            jobject    screen = env_->GetObjectField(minecraft_, screen_);
+            const bool inMenu = screen != nullptr;
+            const bool inContainer =
+                inMenu && (!containerScreenClass_ || env_->IsInstanceOf(screen, containerScreenClass_));
 
             jobject player   = env_->GetObjectField(minecraft_, player_);
             jint    heldItem = gamelink::kUnknownItem;
@@ -162,8 +160,8 @@ namespace {
             if (aimedPlayer) {
                 if (!target_ || !env_->IsSameObject(target_, aimedPlayer)) {
                     if (target_) env_->DeleteGlobalRef(target_);
-                    target_         = env_->NewGlobalRef(aimedPlayer);
-                    targetHurtTime_ = target_ ? ReadInt(target_, hurtTime_, names_->hurtTime, 0) : 0;
+                    target_           = env_->NewGlobalRef(aimedPlayer);
+                    targetHurtTime_   = target_ ? ReadInt(target_, hurtTime_, names_->hurtTime, 0) : 0;
                     channel_.targetId = target_ ? ReadInt(target_, entityId_, names_->entityId, gamelink::kNoTarget)
                                                 : gamelink::kNoTarget;
                 }
@@ -192,9 +190,7 @@ namespace {
             }
         }
 
-        static uint64_t ToMicroseconds(double ms) {
-            return static_cast<uint64_t>(ms * 1000.0);
-        }
+        static uint64_t ToMicroseconds(double ms) { return static_cast<uint64_t>(ms * 1000.0); }
 
         jint ReadInt(jobject owner, LazyField& field, const char* name, jint fallback) {
             return Resolved(field, owner, name) ? env_->GetIntField(owner, field.id) : fallback;
@@ -205,7 +201,7 @@ namespace {
             const jint slot = env_->GetIntField(inventory, currentItem_.id);
             if (slot < 0 || slot >= kHotbarSize) return gamelink::kUnknownItem;
 
-            auto stacks = static_cast<jobjectArray>(ReadObject(inventory, mainInventory_, names_->mainInventory));
+            auto* stacks = static_cast<jobjectArray>(ReadObject(inventory, mainInventory_, names_->mainInventory));
             if (!stacks || slot >= env_->GetArrayLength(stacks)) return gamelink::kUnknownItem;
             jobject stack = env_->GetObjectArrayElement(stacks, slot);
             if (Failed(env_)) return gamelink::kUnknownItem;
@@ -223,7 +219,7 @@ namespace {
 
             jclass itemBase = env_->GetObjectClass(item);
             for (jclass parent = env_->GetSuperclass(itemBase); parent && env_->GetSuperclass(parent);
-                 parent = env_->GetSuperclass(itemBase))
+                 parent        = env_->GetSuperclass(itemBase))
                 itemBase = parent;
 
             jstring      name       = env_->NewStringUTF(names_->itemIdMethod);
@@ -264,7 +260,7 @@ namespace {
             JavaVM* vm = payload::FindJavaVM();
             if (!vm) return false;
 
-            char name[] = "JAAJ Game Link";
+            char             name[] = "JAAJ Game Link";
             JavaVMAttachArgs args{JNI_VERSION_1_6, name, nullptr};
             if (vm->AttachCurrentThreadAsDaemon(reinterpret_cast<void**>(&env_), &args) != JNI_OK) {
                 env_ = nullptr;
@@ -278,8 +274,10 @@ namespace {
             jclass classClass = env_->FindClass("java/lang/Class");
             jclass enumClass  = env_->FindClass("java/lang/Enum");
             if (Failed(env_) || !classClass || !enumClass) return false;
-            forName_          = env_->GetStaticMethodID(classClass, "forName", "(Ljava/lang/String;ZLjava/lang/ClassLoader;)Ljava/lang/Class;");
-            getDeclaredField_  = env_->GetMethodID(classClass, "getDeclaredField", "(Ljava/lang/String;)Ljava/lang/reflect/Field;");
+            forName_ = env_->GetStaticMethodID(classClass, "forName",
+                                               "(Ljava/lang/String;ZLjava/lang/ClassLoader;)Ljava/lang/Class;");
+            getDeclaredField_ =
+                env_->GetMethodID(classClass, "getDeclaredField", "(Ljava/lang/String;)Ljava/lang/reflect/Field;");
             getDeclaredMethod_ = env_->GetMethodID(classClass, "getDeclaredMethod",
                                                    "(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;");
             ordinal_           = env_->GetMethodID(enumClass, "ordinal", "()I");
@@ -305,52 +303,58 @@ namespace {
         }
 
         jobject FindGameClassLoader() {
-            JNIEnv* env = env_;
-            jclass threadClass = env->FindClass("java/lang/Thread");
-            jclass mapClass    = env->FindClass("java/util/Map");
-            jclass setClass    = env->FindClass("java/util/Set");
+            JNIEnv* env         = env_;
+            jclass  threadClass = env->FindClass("java/lang/Thread");
+            jclass  mapClass    = env->FindClass("java/util/Map");
+            jclass  setClass    = env->FindClass("java/util/Set");
             if (Failed(env) || !threadClass || !mapClass || !setClass) return nullptr;
 
-            const jmethodID allThreads = env->GetStaticMethodID(threadClass, "getAllStackTraces", "()Ljava/util/Map;");
-            const jmethodID keySet     = env->GetMethodID(mapClass, "keySet", "()Ljava/util/Set;");
-            const jmethodID toArray    = env->GetMethodID(setClass, "toArray", "()[Ljava/lang/Object;");
-            const jmethodID getName    = env->GetMethodID(threadClass, "getName", "()Ljava/lang/String;");
-            const jmethodID getLoader  = env->GetMethodID(threadClass, "getContextClassLoader", "()Ljava/lang/ClassLoader;");
+            jmethodID allThreads = env->GetStaticMethodID(threadClass, "getAllStackTraces", "()Ljava/util/Map;");
+            jmethodID keySet     = env->GetMethodID(mapClass, "keySet", "()Ljava/util/Set;");
+            jmethodID toArray    = env->GetMethodID(setClass, "toArray", "()[Ljava/lang/Object;");
+            jmethodID getName    = env->GetMethodID(threadClass, "getName", "()Ljava/lang/String;");
+            jmethodID getLoader  = env->GetMethodID(threadClass, "getContextClassLoader", "()Ljava/lang/ClassLoader;");
             if (Failed(env)) return nullptr;
 
             jobject map = env->CallStaticObjectMethod(threadClass, allThreads);
             if (Failed(env) || !map) return nullptr;
             jobject keys = env->CallObjectMethod(map, keySet);
             if (Failed(env) || !keys) return nullptr;
-            auto threads = static_cast<jobjectArray>(env->CallObjectMethod(keys, toArray));
+            auto* threads = static_cast<jobjectArray>(env->CallObjectMethod(keys, toArray));
             if (Failed(env) || !threads) return nullptr;
 
             const jsize count = env->GetArrayLength(threads);
             for (jsize i = 0; i < count; ++i) {
                 jobject thread = env->GetObjectArrayElement(threads, i);
-                auto    name   = thread ? static_cast<jstring>(env->CallObjectMethod(thread, getName)) : nullptr;
-                bool    isGame = false;
-                if (!Failed(env) && name) {
-                    const char* utf = env->GetStringUTFChars(name, nullptr);
-                    isGame = utf && std::strcmp(utf, kGameThreadName) == 0;
-                    if (utf) env->ReleaseStringUTFChars(name, utf);
-                }
-                if (name) env->DeleteLocalRef(name);
-                if (!isGame) {
-                    if (thread) env->DeleteLocalRef(thread);
+                if (!thread) continue;
+                if (!IsGameThread(thread, getName)) {
+                    env->DeleteLocalRef(thread);
                     continue;
                 }
-
                 jobject loader = env->CallObjectMethod(thread, getLoader);
                 return Failed(env) ? nullptr : loader;
             }
             return nullptr;
         }
 
+        bool IsGameThread(jobject thread, jmethodID getName) {
+            JNIEnv* env    = env_;
+            auto*   name   = static_cast<jstring>(env->CallObjectMethod(thread, getName));
+            bool    isGame = false;
+            if (!Failed(env) && name) {
+                const char* utf = env->GetStringUTFChars(name, nullptr);
+                isGame          = utf && std::strcmp(utf, kGameThreadName) == 0;
+                if (utf) env->ReleaseStringUTFChars(name, utf);
+            }
+            if (name) env->DeleteLocalRef(name);
+            return isGame;
+        }
+
         jclass LoadGameClass(jobject loader, const char* name) {
             jstring className = env_->NewStringUTF(name);
             if (Failed(env_) || !className) return nullptr;
-            auto cls = static_cast<jclass>(env_->CallStaticObjectMethod(classClass_, forName_, className, JNI_FALSE, loader));
+            auto* cls =
+                static_cast<jclass>(env_->CallStaticObjectMethod(classClass_, forName_, className, JNI_FALSE, loader));
             return Failed(env_) ? nullptr : cls;
         }
 
@@ -362,11 +366,11 @@ namespace {
                 jclass gameClass = LoadGameClass(loader, names.minecraftClass);
                 if (!gameClass) continue;
 
-                const jfieldID instance  = FindField(gameClass, names.instance);
-                const jfieldID missDelay = FindField(gameClass, names.missDelay);
-                const jfieldID player    = FindField(gameClass, names.player);
-                const jfieldID screen    = FindField(gameClass, names.screen);
-                const jfieldID mouseOver = FindField(gameClass, names.mouseOver);
+                jfieldID instance  = FindField(gameClass, names.instance);
+                jfieldID missDelay = FindField(gameClass, names.missDelay);
+                jfieldID player    = FindField(gameClass, names.player);
+                jfieldID screen    = FindField(gameClass, names.screen);
+                jfieldID mouseOver = FindField(gameClass, names.mouseOver);
                 if (!instance || !missDelay || !player || !screen || !mouseOver) continue;
 
                 jobject minecraft = env_->GetStaticObjectField(gameClass, instance);
@@ -374,12 +378,12 @@ namespace {
 
                 minecraft_ = env_->NewGlobalRef(minecraft);
                 if (!minecraft_) return Resolve::Retry;
-                names_     = &names;
+                names_            = &names;
                 channel_.targetId = gamelink::kNoTarget;
-                missDelay_ = missDelay;
-                player_    = player;
-                screen_    = screen;
-                mouseOver_ = mouseOver;
+                missDelay_        = missDelay;
+                player_           = player;
+                screen_           = screen;
+                mouseOver_        = mouseOver;
                 if (jclass containerScreen = LoadGameClass(loader, names.containerScreenClass))
                     containerScreenClass_ = static_cast<jclass>(env_->NewGlobalRef(containerScreen));
                 if (jclass playerClass = LoadGameClass(loader, names.playerClass))
@@ -416,11 +420,11 @@ namespace {
         LazyField          entityHit_;
         LazyField          hurtTime_;
         LazyField          entityId_;
-        jobject            target_               = nullptr;
-        double             targetSeenAt_         = 0.0;
-        jint               targetHurtTime_       = 0;
-        jint               selfHurtTime_         = 0;
-        bool               unsupported_          = false;
+        jobject            target_         = nullptr;
+        double             targetSeenAt_   = 0.0;
+        jint               targetHurtTime_ = 0;
+        jint               selfHurtTime_   = 0;
+        bool               unsupported_    = false;
     };
 }
 
