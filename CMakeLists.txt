@@ -56,6 +56,24 @@ set(APP_SOURCES
     src/ui/Logo.cpp
 )
 
+enable_testing()
+add_executable(JAAJTests
+    tests/Tests.cpp
+    src/core/ProfileCode.cpp
+    src/core/Profiles.cpp
+    src/core/State.cpp
+    src/core/Rhythm.cpp
+    src/core/Simulation.cpp
+)
+target_include_directories(JAAJTests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+if(MSVC)
+    target_compile_definitions(JAAJTests PRIVATE NOMINMAX)
+    target_compile_options(JAAJTests PRIVATE /utf-8 /W4 /permissive-)
+else()
+    target_compile_options(JAAJTests PRIVATE -Wall -Wextra)
+endif()
+add_test(NAME JAAJTests COMMAND JAAJTests)
+
 if(WIN32)
     add_library(imgui STATIC
         ${IMGUI_SOURCES}

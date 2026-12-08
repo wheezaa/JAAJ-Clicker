@@ -38,7 +38,7 @@ cmake --build build
 
 Output: `build/jaaj-clicker` on Linux, `build/JAAJ Clicker.app` on macOS. The build must stay at **zero warnings** (`-Wall -Wextra`). Linux needs the dev packages of SDL3 (or CMake fetches it), X11, Xi, Xtst and Xfixes. macOS needs the Xcode Command Line Tools; the deployment target is macOS 11.
 
-The macOS code cannot be compiled on Windows or Linux: check it on a Mac or in CI before a release. `.github/workflows/build.yml` builds the three platforms on every push and pull request, and by hand (a newer push on the same branch cancels the run in progress) (macOS as a universal app, Linux on Ubuntu 22.04 with SDL3 linked statically) and uploads the release assets.
+The macOS code cannot be compiled on Windows or Linux: check it on a Mac or in CI before a release. `.github/workflows/build.yml` builds the three platforms (macOS as a universal app, Linux on Ubuntu 22.04 with SDL3 linked statically) and runs the tests on pushes to `main`, on `v*` tags, on pull requests and by hand; a newer run on the same ref cancels the one in progress. It keeps the three builds as run artifacts and never touches a release: attach them to the release by hand.
 
 ## Layout
 
@@ -83,6 +83,7 @@ src/
 resources/            app.rc (icon, embedded logo PNG, fonts, payload DLL, version info), resource.h
 cmake/                Embed.cmake (embedded resources for Linux and macOS), Info.plist.in (macOS bundle)
 assets/               logo.png (cropped, used by the UI), logo.ico, logo_original.png, fonts/, screenshots/ (README images, one per language)
+tests/                Tests.cpp: share codes (a frozen golden code, round trip, damaged codes) and Hit reset in the fight simulator, run by `ctest`
 external/             Third-party code. Do not modify.
 ```
 
@@ -182,7 +183,7 @@ Widgets are drawn by hand with `Press` (an `InvisibleButton` that returns clicke
 
 ## Testing
 
-There are no automated tests. Clicks can only be validated in Minecraft by the user. To check the UI, launch the exe, capture the window (PowerShell + `System.Drawing`, `DwmGetWindowAttribute` with `DWMWA_EXTENDED_FRAME_BOUNDS`, then `CopyFromScreen`), and close it with `CloseMainWindow()` so the config is saved cleanly. Do not overwrite the user's `build/Release/config.ini`: run a copy of the exe from a scratch folder. The single-instance mutex means the copy cannot start while the user's clicker runs.
+`JAAJTests` (built with the app) checks share codes and Hit reset: `ctest --test-dir build -C Release --output-on-failure` on Windows, `ctest --test-dir build --output-on-failure` elsewhere; CI runs it on the three platforms. When the share code format changes on purpose, bump the code version and keep the golden code of version 1 decoding. Clicks can only be validated in Minecraft by the user. To check the UI, launch the exe, capture the window (PowerShell + `System.Drawing`, `DwmGetWindowAttribute` with `DWMWA_EXTENDED_FRAME_BOUNDS`, then `CopyFromScreen`), and close it with `CloseMainWindow()` so the config is saved cleanly. Do not overwrite the user's `build/Release/config.ini`: run a copy of the exe from a scratch folder. The single-instance mutex means the copy cannot start while the user's clicker runs.
 
 To drive the UI without stealing the user's mouse, never send global input. Start the copy with `SW_SHOWNOACTIVATE` (`CreateProcess` + `STARTF_USESHOWWINDOW`), make it topmost with `SWP_NOACTIVATE` (an occluded window stops rendering), post `WM_MOUSEMOVE` and the button message back to back (a pause between them lets `WM_MOUSELEAVE` clear the hover), and capture with `PrintWindow` (flag 2). The first click after launch is often lost: send a click on an empty area first. Posted `WM_CHAR` types into text fields; key bindings cannot be tested this way, because they go through the low-level hook.
 
