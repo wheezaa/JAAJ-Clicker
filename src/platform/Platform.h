@@ -31,6 +31,8 @@ namespace platform {
     std::string SystemKeyName(int vk);
 
     std::filesystem::path ConfigPath();
+    std::filesystem::path LegacyConfigPath();
     std::filesystem::path CacheDirectory();
+    void                  OpenFolder(const std::filesystem::path& folder);
     bool                  PrefersFrench();
 }

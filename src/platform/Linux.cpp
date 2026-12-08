@@ -5,7 +5,9 @@
 #include <linux/input-event-codes.h>
 #include <poll.h>
 #include <pwd.h>
+#include <spawn.h>
 #include <sys/prctl.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -671,9 +673,23 @@ namespace platform {
         return base.empty() ? std::filesystem::path("config.ini") : base / "jaaj-clicker" / "config.ini";
     }
 
+    std::filesystem::path LegacyConfigPath() { return {}; }
+
     std::filesystem::path CacheDirectory() {
         const std::filesystem::path base = XdgDirectory("XDG_CACHE_HOME", ".cache");
         return base.empty() ? std::filesystem::path{} : base / "jaaj-clicker";
+    }
+
+    void OpenFolder(const std::filesystem::path& folder) {
+        std::string          program = "xdg-open";
+        std::string          target  = folder.string();
+        std::array<char*, 3> argv{program.data(), target.data(), nullptr};
+        pid_t                child = 0;
+        if (posix_spawnp(&child, program.c_str(), nullptr, nullptr, argv.data(), environ) != 0) return;
+        std::thread([child] {
+            int status = 0;
+            waitpid(child, &status, 0);
+        }).detach();
     }
 
     bool PrefersFrench() {

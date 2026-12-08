@@ -582,7 +582,16 @@ namespace platform {
         return base.empty() ? std::filesystem::path("config.ini") : base / "config.ini";
     }
 
+    std::filesystem::path LegacyConfigPath() { return {}; }
+
     std::filesystem::path CacheDirectory() { return UserDirectory(NSCachesDirectory); }
+
+    void OpenFolder(const std::filesystem::path& folder) {
+        @autoreleasepool {
+            NSString* text = [NSString stringWithUTF8String:folder.c_str()];
+            if (text) [[NSWorkspace sharedWorkspace] openURL:[NSURL fileURLWithPath:text isDirectory:YES]];
+        }
+    }
 
     bool PrefersFrench() {
         @autoreleasepool {

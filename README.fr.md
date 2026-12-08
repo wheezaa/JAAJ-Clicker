@@ -25,7 +25,7 @@ Un seul programme, rien à installer, aucun mod, n'importe quel launcher.
    - macOS : dézippe `JAAJ-Clicker-macOS.zip`, puis ouvre `JAAJ Clicker.app`. La première fois, autorise-le dans Réglages Système, Confidentialité et sécurité, sous Accessibilité et Surveillance de l'entrée, puis rouvre-le.
 3. Maintiens le clic gauche ou droit en jeu.
 
-Tes réglages s'enregistrent dans `config.ini` : à côté de l'exe sur Windows, dans `~/.config/jaaj-clicker/` sur Linux, dans `~/Library/Application Support/JAAJ Clicker/` sur macOS.
+Tes réglages s'enregistrent dans `config.ini` : dans `%APPDATA%\JAAJ Clicker\` sur Windows (Paramètres, Ouvrir le dossier t'y emmène), dans `~/.config/jaaj-clicker/` sur Linux, dans `~/Library/Application Support/JAAJ Clicker/` sur macOS.
 
 ## Les clics
 
@@ -77,6 +77,9 @@ Le clicker charge une petite bibliothèque dans le jeu, et certains antivirus n'
 
 **Le point en haut n'est pas vert.**
 Le clicker a besoin de Minecraft 1.7.10 ou 1.8.9 avec Java 64 bits. Clique sur le point pour voir ce qui manque. Sur Linux, un launcher installé en Flatpak ou en Snap garde le jeu dans un bac à sable que le clicker ne peut pas atteindre.
+
+**Je veux enregistrer à la main.**
+Coupe la Sauvegarde auto dans Paramètres. Un bouton Enregistrer apparaît en haut, Ctrl+S marche aussi, et le clicker te demande avant de fermer si quelque chose n'est pas enregistré.
 
 **Un truc cloche après une mise à jour.**
 Relance Minecraft pour qu'il charge la nouvelle bibliothèque.

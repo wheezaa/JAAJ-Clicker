@@ -96,6 +96,16 @@ namespace config {
         return false;
     }
 
+    bool MoveFileIfMissing(const std::filesystem::path& from, const std::filesystem::path& to) {
+        std::error_code error;
+        if (from.empty() || to.empty() || std::filesystem::exists(to, error) || !std::filesystem::exists(from, error))
+            return false;
+        if (to.has_parent_path()) std::filesystem::create_directories(to.parent_path(), error);
+        if (!std::filesystem::copy_file(from, to, error)) return false;
+        std::filesystem::remove(from, error);
+        return true;
+    }
+
     const Ini::Section* Ini::Find(std::string_view name) const {
         for (const Section& section : sections_)
             if (SameName(section.name, name)) return &section;

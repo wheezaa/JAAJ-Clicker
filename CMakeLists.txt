@@ -59,6 +59,7 @@ set(APP_SOURCES
 enable_testing()
 add_executable(JAAJTests
     tests/Tests.cpp
+    src/config/Ini.cpp
     src/core/ProfileCode.cpp
     src/core/Profiles.cpp
     src/core/State.cpp

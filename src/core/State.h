@@ -118,4 +118,5 @@ namespace state {
     extern std::atomic<float>      rightMeasuredCps;
     extern std::atomic<bool>       fightStatsReset;
     extern std::atomic<Language>   language;
+    extern std::atomic<bool>       autoSave;
 }

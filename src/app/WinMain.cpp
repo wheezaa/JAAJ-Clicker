@@ -143,6 +143,11 @@ namespace {
         case WM_SYSCOMMAND:
             if ((wp & 0xFFF0) == SC_KEYMENU) return 0;
             break;
+        case WM_CLOSE:
+            if (gui::ConfirmClose()) break;
+            ShowWindow(hwnd, SW_RESTORE);
+            SetForegroundWindow(hwnd);
+            return 0;
         case WM_DESTROY: PostQuitMessage(0); return 0;
         default:         break;
         }
@@ -309,7 +314,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     gamelink::Stop();
     leftClicker.Stop();
     rightClicker.Stop();
-    config::Save();
+    if (state::autoSave) config::Save();
 
     ShutdownInterface();
     UnregisterClassW(kWindowClass, inst);

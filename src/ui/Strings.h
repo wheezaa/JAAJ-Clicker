@@ -147,6 +147,15 @@ namespace strings {
         const char* none           = "";
         const char* keyTaken       = "";
         const char* language       = "";
+        const char* saving         = "";
+        const char* autoSave       = "";
+        const char* autoSaveHint   = "";
+        const char* configFolder   = "";
+        const char* openFolder     = "";
+        const char* saveChanges    = "";
+        const char* unsavedTitle   = "";
+        const char* unsavedBody    = "";
+        const char* dontSave       = "";
 
         const char* editLeft      = "";
         const char* editRight     = "";

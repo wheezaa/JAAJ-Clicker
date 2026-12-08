@@ -4,6 +4,7 @@
 #include "core/Keys.h"
 
 #include <windows.h>
+#include <shellapi.h>
 
 #include <algorithm>
 #include <atomic>
@@ -323,7 +324,18 @@ namespace platform {
         return Utf8(name);
     }
 
-    std::filesystem::path ConfigPath() { return ExeDirectory() / L"config.ini"; }
+    std::filesystem::path ConfigPath() {
+        wchar_t     appData[MAX_PATH + 1] = {};
+        const DWORD length = GetEnvironmentVariableW(L"APPDATA", appData, static_cast<DWORD>(std::size(appData)));
+        if (length == 0 || length >= std::size(appData)) return LegacyConfigPath();
+        return std::filesystem::path(appData) / L"JAAJ Clicker" / L"config.ini";
+    }
+
+    std::filesystem::path LegacyConfigPath() { return ExeDirectory() / L"config.ini"; }
+
+    void OpenFolder(const std::filesystem::path& folder) {
+        ShellExecuteW(nullptr, L"open", folder.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    }
 
     std::filesystem::path CacheDirectory() {
         wchar_t temp[MAX_PATH + 1] = {};

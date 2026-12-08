@@ -1,8 +1,11 @@
 #include <cstdio>
 #include <exception>
+#include <filesystem>
+#include <fstream>
 #include <optional>
 #include <string>
 
+#include "config/Ini.h"
 #include "core/ProfileCode.h"
 #include "core/Rhythm.h"
 #include "core/Simulation.h"
@@ -81,6 +84,25 @@ namespace {
         Check(HitsPerSecond(synced) >= 1.99, "hit reset reaches 2 hits per second");
         Check(HitsPerSecond(plain) < 1.99, "without spikes the simulator misses some resets");
     }
+    void OldConfigMovesOnce() {
+        const std::filesystem::path root = std::filesystem::temp_directory_path() / "JAAJTests-migration";
+        std::filesystem::remove_all(root);
+        const std::filesystem::path legacy = root / "exe" / "config.ini";
+        const std::filesystem::path target = root / "appdata" / "JAAJ Clicker" / "config.ini";
+        std::filesystem::create_directories(legacy.parent_path());
+        std::ofstream(legacy) << "[Left]\nMinCps=12\n";
+
+        Check(config::MoveFileIfMissing(legacy, target), "old config moves");
+        Check(!std::filesystem::exists(legacy) && config::Ini(target).Get("Left", "MinCps") == "12",
+              "moved config keeps its values");
+
+        std::ofstream(legacy) << "[Left]\nMinCps=5\n";
+        Check(!config::MoveFileIfMissing(legacy, target), "existing config is never replaced");
+        Check(config::Ini(target).Get("Left", "MinCps") == "12", "existing config keeps its values");
+        Check(!config::MoveFileIfMissing({}, target), "no legacy path does nothing");
+        std::filesystem::remove_all(root);
+    }
+
 }
 
 int main() {
@@ -89,6 +111,7 @@ int main() {
         CodeRoundTrips();
         BrokenCodesAreRefused();
         HitResetLandsEveryReset();
+        OldConfigMovesOnce();
     } catch (const std::exception& error) {
         std::printf("FAIL: unexpected exception: %s\n", error.what());
         return 1;

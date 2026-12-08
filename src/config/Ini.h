@@ -33,4 +33,6 @@ namespace config {
         std::filesystem::path path_;
         std::vector<Section>  sections_;
     };
+
+    bool MoveFileIfMissing(const std::filesystem::path& from, const std::filesystem::path& to);
 }
