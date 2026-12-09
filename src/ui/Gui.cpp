@@ -180,6 +180,25 @@ namespace {
         return TextWidth(text.c_str(), size, weight);
     }
 
+    std::string FitText(std::string text, float width, float size, Weight weight = Weight::Medium) {
+        if (TextWidth(text, size, weight) <= width) return text;
+        static constexpr const char* kEllipsis = "…";
+        while (!text.empty() && TextWidth(text + kEllipsis, size, weight) > width) {
+            text.pop_back();
+            while (!text.empty() && (static_cast<unsigned char>(text.back()) & 0xC0u) == 0x80u) text.pop_back();
+        }
+        for (bool trimmed = true; trimmed;) {
+            trimmed = false;
+            for (const std::string_view tail : {" ", "·"}) {
+                if (text.ends_with(tail)) {
+                    text.resize(text.size() - tail.size());
+                    trimmed = true;
+                }
+            }
+        }
+        return text + kEllipsis;
+    }
+
     float Ascent(float size, Weight weight = Weight::Medium) {
         return FontOf(weight)->GetFontBaked(FontPx(size))->Ascent;
     }
@@ -1562,10 +1581,9 @@ namespace {
         const std::string summary = CombatSummary(s);
         const bool        on      = !summary.empty();
         dl->AddCircleFilled(a + V(16, 16), S(4.0f), Col(on ? theme::kSpike : theme::Line(theme::kChipLine)));
-        dl->PushClipRect(a, ImVec2(b.x - S(32.0f), b.y), true);
-        PutLine(dl, a.x + S(28.0f), a.y + S(6.0f), on ? summary.c_str() : t.off, 14.0f, 20.0f,
+        const std::string label = FitText(on ? summary : t.off, b.x - a.x - S(64.0f), 14.0f, Weight::Semibold);
+        PutLine(dl, a.x + S(28.0f), a.y + S(6.0f), label.c_str(), 14.0f, 20.0f,
                 on ? theme::kText : theme::kTextSecondary, Weight::Semibold);
-        dl->PopClipRect();
         DrawIcon(dl, Icon::ChevronRight, ImVec2(b.x - S(24.0f), a.y + S(8.0f)), theme::kTextMuted);
         if (hit.clicked) g_page = Page::Combat;
         return S(32.0f);

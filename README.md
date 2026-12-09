@@ -13,7 +13,7 @@ An autoclicker for Minecraft 1.7.10 and 1.8.9 PvP, on Windows, Linux and macOS. 
 One program, nothing to install, no mod, any launcher.
 
 <p align="center">
-  <img src="assets/screenshots/clicker-en.png" alt="Left click and right click cards, each with its CPS range, Spikes and item filters" width="560">
+  <img src="assets/screenshots/clicker-en.png" alt="Left click and right click cards, each with its CPS range, a Combat summary and item filters" width="560">
 </p>
 
 ## Start

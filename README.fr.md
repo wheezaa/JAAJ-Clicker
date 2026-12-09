@@ -13,7 +13,7 @@ Un autoclicker pour le PvP en Minecraft 1.7.10 et 1.8.9, sur Windows, Linux et m
 Un seul programme, rien à installer, aucun mod, n'importe quel launcher.
 
 <p align="center">
-  <img src="assets/screenshots/clicker-fr.png" alt="Les cartes Clic gauche et Clic droit, chacune avec sa plage de CPS, les Spikes et les filtres d'objets" width="560">
+  <img src="assets/screenshots/clicker-fr.png" alt="Les cartes Clic gauche et Clic droit, chacune avec sa plage de CPS, un résumé Combat et les filtres d'objets" width="560">
 </p>
 
 ## Démarrer
