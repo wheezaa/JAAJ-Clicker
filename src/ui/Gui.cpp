@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <initializer_list>
 #include <iterator>
 #include <numbers>
@@ -26,6 +27,8 @@
 #include "core/Rhythm.h"
 #include "core/Simulation.h"
 #include "core/State.h"
+#include "core/Updater.h"
+#include "platform/Platform.h"
 #include "ui/Strings.h"
 #include "ui/Theme.h"
 
@@ -67,12 +70,13 @@ namespace {
         int      profileKey = 0;
         Language language   = Language::English;
         uint32_t revision   = 0;
+        bool     autoSave   = true;
 
         bool operator==(const SavedState&) const = default;
 
         static SavedState Current() {
-            return {state::GetSettings(), state::leftKey,  state::rightKey,
-                    state::profileKey,    state::language, profiles::Revision()};
+            return {state::GetSettings(), state::leftKey,       state::rightKey, state::profileKey,
+                    state::language,      profiles::Revision(), state::autoSave};
         }
     };
 
@@ -95,7 +99,11 @@ namespace {
     TestTarget g_testShown     = TestTarget::Left;
 
     SavedState  g_saved;
-    double      g_savedAt = -100.0;
+    double      g_savedAt        = -100.0;
+    bool        g_closePrompt    = false;
+    bool        g_closeConfirmed = false;
+    bool        g_updateOpen     = false;
+    bool        g_restartAsked   = false;
     std::string g_toast;
     double      g_toastAt = -100.0;
 
@@ -1315,6 +1323,67 @@ namespace {
         DrawIcon(dl, Icon::Check, ImVec2(x - S(20.0f), centerY - S(8.0f)), theme::kTextSecondary);
     }
 
+    bool Unsaved() { return !(SavedState::Current() == g_saved); }
+
+    void SaveNow(const SavedState& current) {
+        config::Save();
+        g_saved   = current;
+        g_savedAt = ImGui::GetTime();
+    }
+
+    void SaveButton(ImDrawList* dl, float& right, float top) {
+        const strings::Text& t     = T();
+        const bool           dirty = Unsaved();
+        const float          width = S(12.0f + 8.0f + 8.0f + 12.0f) + TextWidth(t.save, 13.0f, Weight::Semibold);
+        right -= S(4.0f) + width;
+        const ImVec2     a(right, top);
+        const ImVec2     b   = a + ImVec2(width, S(32.0f));
+        const Hit        hit = Press("##save", a, b - a);
+        const AlphaScope dim(dirty ? 1.0f : 0.5f);
+        Tip(dirty ? t.saveChanges : nullptr);
+        Raised(dl, a, b, S(8.0f), dirty ? HoverOf(hit) : 0.0f);
+        dl->AddCircleFilled(a + V(16, 16), S(4.0f), Col(dirty ? theme::kWarning : theme::Line(0.16f)));
+        PutLine(dl, a.x + S(28.0f), a.y + S(6.0f), t.save, 13.0f, 20.0f, theme::kText, Weight::Semibold);
+        if (hit.clicked && dirty) SaveNow(SavedState::Current());
+    }
+
+    void RestartForUpdate() {
+        updater::SetRestart(true);
+        if (g_host.close) g_host.close();
+    }
+
+    bool UpdateFound(updater::Phase phase) {
+        return phase == updater::Phase::Available || phase == updater::Phase::Downloading ||
+               phase == updater::Phase::InstallFailed || phase == updater::Phase::Ready;
+    }
+
+    void OpenUpdate(updater::Phase phase) {
+        if (phase == updater::Phase::Ready)
+            RestartForUpdate();
+        else
+            g_updateOpen = true;
+    }
+
+    void UpdateButton(ImDrawList* dl, float& right, float top) {
+        const updater::Status status = updater::GetStatus();
+        if (!UpdateFound(status.phase)) return;
+        const strings::Text& t = T();
+        char                 label[96];
+        if (status.phase == updater::Phase::Ready)
+            std::snprintf(label, sizeof(label), "%s", t.updateRestart);
+        else
+            std::snprintf(label, sizeof(label), t.updateBadge, status.version.c_str());
+        const float width = S(12.0f + 8.0f + 8.0f + 12.0f) + TextWidth(label, 13.0f, Weight::Semibold);
+        right -= S(4.0f) + width;
+        const ImVec2 a(right, top);
+        const ImVec2 b   = a + ImVec2(width, S(32.0f));
+        const Hit    hit = Press("##update", a, b - a);
+        Raised(dl, a, b, S(8.0f), HoverOf(hit));
+        dl->AddCircleFilled(a + V(16, 16), S(4.0f), Col(theme::kAccent));
+        PutLine(dl, a.x + S(28.0f), a.y + S(6.0f), label, 13.0f, 20.0f, theme::kText, Weight::Semibold);
+        if (hit.clicked) OpenUpdate(status.phase);
+    }
+
     void Header() {
         const strings::Text& t      = T();
         ImDrawList*          dl     = ImGui::GetWindowDrawList();
@@ -1377,6 +1446,8 @@ namespace {
             if (hit.clicked) ImGui::OpenPopup("##linkinfo");
             LinkPopover(ImVec2(b.x, a.y + S(40.0f)), link);
         }
+        if (!state::autoSave) SaveButton(dl, right, top);
+        UpdateButton(dl, right, top);
         SavedBadge(dl, right - S(16.0f), top + S(16.0f));
 
         g_inHeader     = false;
@@ -2343,13 +2414,105 @@ namespace {
         return y - pos.y;
     }
 
+    float SavingCard(ImVec2 pos, float width) {
+        const strings::Text& t     = T();
+        ImDrawList*          dl    = ImGui::GetWindowDrawList();
+        const float          x     = pos.x + S(kPad);
+        const float          inner = width - S(kPad * 2.0f);
+        float                y     = pos.y + S(kPad);
+
+        PutLine(dl, x, y, t.saving, 16.0f, 24.0f, theme::kText, Weight::Semibold);
+        y += S(24.0f + 12.0f);
+        bool autoSave = state::autoSave;
+        y += SwitchRow("##autosave", ImVec2(x, y), inner, t.autoSave, t.autoSaveHint, theme::kTextMuted, &autoSave)
+                 .height;
+        state::autoSave = autoSave;
+        y += S(16.0f);
+
+        const std::filesystem::path folder = platform::ConfigPath().parent_path();
+        const std::u8string         utf8   = folder.u8string();
+        const std::string           text(utf8.begin(), utf8.end());
+        PutLine(dl, x, y, t.configFolder, 12.0f, 16.0f, theme::kTextSecondary);
+        y += S(16.0f + 4.0f);
+        y += WrapText(dl, ImVec2(x, y), inner, text.c_str(), 12.0f, 16.0f, theme::kTextMuted);
+        y += S(12.0f);
+        if (Button("##openfolder", ImVec2(x, y), t.openFolder, Look::Secondary)) {
+            std::error_code error;
+            std::filesystem::create_directories(folder, error);
+            platform::OpenFolder(folder);
+        }
+        y += S(32.0f + kPad);
+        Card(pos, ImVec2(pos.x + width, y));
+        return y - pos.y;
+    }
+
+    std::string UpdateLine(const updater::Status& status) {
+        const strings::Text& t = T();
+        char                 found[64];
+        std::snprintf(found, sizeof(found), t.updateAvailable, status.version.c_str());
+        const char* detail = nullptr;
+        switch (status.phase) {
+        case updater::Phase::Checking:    detail = t.checking; break;
+        case updater::Phase::UpToDate:    detail = t.upToDate; break;
+        case updater::Phase::CheckFailed: detail = t.checkFailed; break;
+        case updater::Phase::Idle:        break;
+        default:                          detail = found; break;
+        }
+        char line[160];
+        if (detail)
+            std::snprintf(line, sizeof(line), t.versionStatus, updater::CurrentVersion(), detail);
+        else
+            std::snprintf(line, sizeof(line), t.versionOnly, updater::CurrentVersion());
+        return line;
+    }
+
+    float UpdatesCard(ImVec2 pos, float width) {
+        const strings::Text& t     = T();
+        ImDrawList*          dl    = ImGui::GetWindowDrawList();
+        const float          x     = pos.x + S(kPad);
+        const float          inner = width - S(kPad * 2.0f);
+        float                y     = pos.y + S(kPad);
+
+        PutLine(dl, x, y, t.updates, 16.0f, 24.0f, theme::kText, Weight::Semibold);
+        y += S(24.0f + 12.0f);
+        bool check = state::checkUpdates;
+        y += SwitchRow("##checkupdates", ImVec2(x, y), inner, t.checkUpdates, t.checkUpdatesHint, theme::kTextMuted,
+                       &check)
+                 .height;
+        if (check != state::checkUpdates) {
+            state::checkUpdates = check;
+            if (check) updater::CheckNow();
+        }
+        y += S(16.0f);
+
+        const updater::Status status = updater::GetStatus();
+        const bool            found  = UpdateFound(status.phase);
+        const char*           label  = found ? t.updateInstall : t.checkNow;
+        const float           labelW = ButtonWidth(label, false);
+        const std::string     line   = UpdateLine(status);
+        dl->PushClipRect(ImVec2(x, y), ImVec2(x + inner - labelW - S(12.0f), y + S(32.0f)), true);
+        PutLine(dl, x, y + S(6.0f), line.c_str(), 13.0f, 20.0f, theme::kTextSecondary);
+        dl->PopClipRect();
+        if (Button("##checknow", ImVec2(x + inner - labelW, y), label, found ? Look::Primary : Look::Secondary)) {
+            if (found)
+                OpenUpdate(status.phase);
+            else if (status.phase != updater::Phase::Checking)
+                updater::CheckNow();
+        }
+        y += S(32.0f + kPad);
+        Card(pos, ImVec2(pos.x + width, y));
+        return y - pos.y;
+    }
+
     float SettingsPage(ImVec2 origin) {
         const float  width = (S(kPageWidth) - S(kGap)) * 0.5f;
         const float  left  = ProfilesCard(origin, width);
+        const float  save  = SavingCard(origin + ImVec2(0.0f, left + S(kGap)), width);
         const ImVec2 right = origin + ImVec2(width + S(kGap), 0.0f);
         const float  keys  = KeysCard(right, width);
         const float  lang  = LanguageCard(right + ImVec2(0.0f, keys + S(kGap)), width);
-        return std::max(left, keys + S(kGap) + lang);
+        const float  apps  = UpdatesCard(right + ImVec2(0.0f, keys + lang + S(kGap * 2.0f)), width);
+        return std::max(left + S(kGap) + save, keys + lang + apps + S(kGap * 2.0f));
     }
 
     void PageArea(Settings& s, bool linked) {
@@ -2381,13 +2544,166 @@ namespace {
         ImGui::EndChild();
     }
 
+    void UnsavedDialog() {
+        if (g_closePrompt) {
+            ImGui::OpenPopup("##unsaved");
+            g_closePrompt = false;
+        }
+
+        const ImGuiViewport* vp = ImGui::GetMainViewport();
+        ImGui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+        ImGui::SetNextWindowSize(ImVec2(S(380.0f), 0.0f));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, V(20, 20));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, S(16.0f));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.0f);
+        ImGui::PushStyleColor(ImGuiCol_Border, theme::Line(0.10f));
+        const bool open = ImGui::BeginPopupModal("##unsaved", nullptr,
+                                                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                                                     ImGuiWindowFlags_NoSavedSettings);
+        ImGui::PopStyleColor();
+        ImGui::PopStyleVar(3);
+        if (!open) return;
+
+        const strings::Text& t      = T();
+        ImDrawList*          dl     = ImGui::GetWindowDrawList();
+        const ImVec2         origin = ImGui::GetCursorScreenPos();
+        const float          width  = S(340.0f);
+        float                y      = origin.y;
+
+        PutLine(dl, origin.x, y, t.unsavedTitle, 16.0f, 24.0f, theme::kText, Weight::Semibold);
+        y += S(24.0f + 8.0f);
+        y += WrapText(dl, ImVec2(origin.x, y), width, t.unsavedBody, 13.0f, 20.0f, theme::kTextSecondary);
+        y += S(20.0f);
+
+        float x     = origin.x + width;
+        auto  place = [&](const char* id, const char* label, Look look) {
+            x -= ButtonWidth(label, false);
+            const bool clicked = Button(id, ImVec2(x, y), label, look);
+            x -= S(8.0f);
+            return clicked;
+        };
+        const bool save    = place("##save", t.save, Look::Primary);
+        const bool discard = place("##discard", t.dontSave, Look::Secondary);
+        const bool cancel  = place("##cancel", t.cancel, Look::Ghost);
+
+        const bool enter = ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter);
+        if (save || enter) SaveNow(SavedState::Current());
+        if (save || enter || discard) {
+            g_closeConfirmed = true;
+            ImGui::CloseCurrentPopup();
+            if (g_host.close) g_host.close();
+        } else if (cancel || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+            ImGui::CloseCurrentPopup();
+            updater::SetRestart(false);
+        }
+        ImGui::EndPopup();
+    }
+
+    float NotesBox(ImVec2 pos, float width, const std::string& notes) {
+        const float textW  = width - S(36.0f);
+        const float textH  = WrapHeight(textW, notes.c_str(), 13.0f, 20.0f);
+        const float height = std::min(textH + S(24.0f), S(180.0f));
+        Fill(ImGui::GetWindowDrawList(), pos, pos + ImVec2(width, height), theme::kPage, S(10.0f));
+        ImGui::SetCursorScreenPos(pos);
+        if (ImGui::BeginChild("##notes", ImVec2(width, height), ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground)) {
+            const ImVec2 at = ImGui::GetCursorScreenPos();
+            WrapText(ImGui::GetWindowDrawList(), at + V(12, 12), textW, notes.c_str(), 13.0f, 20.0f,
+                     theme::kTextSecondary);
+            ImGui::Dummy(ImVec2(textW, textH + S(24.0f)));
+        }
+        ImGui::EndChild();
+        return height;
+    }
+
+    void ProgressBar(ImDrawList* dl, ImVec2 pos, float width, float progress) {
+        const strings::Text& t = T();
+        char                 label[64];
+        std::snprintf(label, sizeof(label), t.updateProgress, static_cast<int>(progress * 100.0f));
+        PutLine(dl, pos.x, pos.y, label, 13.0f, 20.0f, theme::kTextSecondary);
+        const ImVec2 track = pos + V(0, 26);
+        Fill(dl, track, track + ImVec2(width, S(6.0f)), theme::kPage, S(3.0f));
+        Fill(dl, track, track + ImVec2(width * std::clamp(progress, 0.0f, 1.0f), S(6.0f)), theme::kAccent, S(3.0f));
+    }
+
+    void UpdateFooter(const updater::Status& status, ImVec2 pos, float width) {
+        const strings::Text& t  = T();
+        ImDrawList*          dl = ImGui::GetWindowDrawList();
+        switch (status.phase) {
+        case updater::Phase::Downloading: ProgressBar(dl, pos, width, status.progress); return;
+        case updater::Phase::Ready:
+            PutLine(dl, pos.x, pos.y + S(6.0f), t.updateRestarting, 13.0f, 20.0f, theme::kTextSecondary);
+            if (!g_restartAsked) {
+                g_restartAsked = true;
+                ImGui::CloseCurrentPopup();
+                RestartForUpdate();
+            }
+            return;
+        default: break;
+        }
+
+        const bool  failed   = status.phase == updater::Phase::InstallFailed;
+        const char* confirm  = failed ? t.updateRetry : t.updateInstall;
+        const float confirmW = ButtonWidth(confirm, false);
+        const float laterW   = ButtonWidth(t.updateLater, false);
+        const bool  install  = Button("##install", ImVec2(pos.x + width - confirmW, pos.y), confirm, Look::Primary);
+        const bool  later =
+            Button("##later", ImVec2(pos.x + width - confirmW - S(8.0f) - laterW, pos.y), t.updateLater, Look::Ghost);
+        if (install) updater::Install();
+        if (later || ImGui::IsKeyPressed(ImGuiKey_Escape)) ImGui::CloseCurrentPopup();
+    }
+
+    void UpdateDialog() {
+        if (g_updateOpen) {
+            ImGui::OpenPopup("##update");
+            g_updateOpen = false;
+        }
+
+        const ImGuiViewport* vp = ImGui::GetMainViewport();
+        ImGui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+        ImGui::SetNextWindowSize(ImVec2(S(420.0f), 0.0f));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, V(20, 20));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, S(16.0f));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.0f);
+        ImGui::PushStyleColor(ImGuiCol_Border, theme::Line(0.10f));
+        const bool open = ImGui::BeginPopupModal("##update", nullptr,
+                                                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                                                     ImGuiWindowFlags_NoSavedSettings);
+        ImGui::PopStyleColor();
+        ImGui::PopStyleVar(3);
+        if (!open) return;
+
+        const strings::Text&  t      = T();
+        const updater::Status status = updater::GetStatus();
+        ImDrawList*           dl     = ImGui::GetWindowDrawList();
+        const ImVec2          origin = ImGui::GetCursorScreenPos();
+        const float           width  = S(380.0f);
+        float                 y      = origin.y;
+        char                  text[256];
+
+        std::snprintf(text, sizeof(text), t.updateTitle, status.version.c_str());
+        PutLine(dl, origin.x, y, text, 16.0f, 24.0f, theme::kText, Weight::Semibold);
+        y += S(24.0f + 8.0f);
+        std::snprintf(text, sizeof(text), t.updateCurrent, updater::CurrentVersion());
+        y += WrapText(dl, ImVec2(origin.x, y), width, text, 13.0f, 20.0f, theme::kTextSecondary) + S(16.0f);
+        if (!status.notes.empty()) y += NotesBox(ImVec2(origin.x, y), width, status.notes) + S(16.0f);
+        y += Note(dl, ImVec2(origin.x, y), width, t.updateMinecraft) + S(16.0f);
+        if (status.phase == updater::Phase::InstallFailed)
+            y +=
+                WrapText(dl, ImVec2(origin.x, y), width, t.updateFailed, 12.0f, 16.0f, theme::kNegativeText) + S(16.0f);
+
+        UpdateFooter(status, ImVec2(origin.x, y), width);
+        ImGui::SetCursorScreenPos(ImVec2(origin.x, y));
+        ImGui::Dummy(ImVec2(width, S(32.0f)));
+        ImGui::EndPopup();
+    }
+
     void SaveIfChanged() {
         const SavedState current = SavedState::Current();
         if (current == g_saved) return;
-        if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) return;
-        config::Save();
-        g_saved   = current;
-        g_savedAt = ImGui::GetTime();
+        const bool shortcut = ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_S);
+        const bool automatic =
+            !ImGui::IsMouseDown(ImGuiMouseButton_Left) && (current.autoSave || current.autoSave != g_saved.autoSave);
+        if (shortcut || automatic) SaveNow(current);
     }
 }
 
@@ -2397,6 +2713,12 @@ namespace gui {
         g_scale = dpiScale;
         g_fonts = fonts;
         g_saved = SavedState::Current();
+    }
+
+    bool ConfirmClose() {
+        if (g_closeConfirmed || state::autoSave || !Unsaved()) return true;
+        g_closePrompt = true;
+        return false;
     }
 
     bool IsDragArea(float x, float y) {
@@ -2433,6 +2755,8 @@ namespace gui {
         PageArea(s, linked);
         if (g_page != Page::Arena) state::testing = TestTarget::None;
         EditDialog(s);
+        UnsavedDialog();
+        UpdateDialog();
 
         if (state::binding.load() != BindTarget::None && !g_keyCapHovered &&
             (ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGui::IsMouseClicked(ImGuiMouseButton_Right)))

@@ -5,7 +5,9 @@
 #include <linux/input-event-codes.h>
 #include <poll.h>
 #include <pwd.h>
+#include <spawn.h>
 #include <sys/prctl.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -547,6 +549,108 @@ namespace {
         const std::filesystem::path home = HomeDirectory();
         return home.empty() ? std::filesystem::path{} : home / fallback;
     }
+
+    class Curl {
+    public:
+        Curl() {
+            for (const char* name : {"libcurl.so.4", "libcurl-gnutls.so.4", "libcurl.so"})
+                if ((library_ = dlopen(name, RTLD_NOW | RTLD_LOCAL))) break;
+            if (!library_) return;
+            init_    = reinterpret_cast<Init>(dlsym(library_, "curl_easy_init"));
+            setopt_  = reinterpret_cast<Setopt>(dlsym(library_, "curl_easy_setopt"));
+            perform_ = reinterpret_cast<Perform>(dlsym(library_, "curl_easy_perform"));
+            getinfo_ = reinterpret_cast<Getinfo>(dlsym(library_, "curl_easy_getinfo"));
+            cleanup_ = reinterpret_cast<Cleanup>(dlsym(library_, "curl_easy_cleanup"));
+        }
+        ~Curl() {
+            if (library_) dlclose(library_);
+        }
+        Curl(const Curl&)            = delete;
+        Curl& operator=(const Curl&) = delete;
+
+        std::optional<std::string> Get(const std::string& url, uint64_t maxBytes, const platform::Progress& progress) {
+            if (!init_ || !setopt_ || !perform_ || !getinfo_ || !cleanup_) return std::nullopt;
+            void* easy = init_();
+            if (!easy) return std::nullopt;
+            Transfer transfer{maxBytes, &progress, {}};
+            setopt_(easy, kUrl, url.c_str());
+            setopt_(easy, kUserAgent, "JAAJ-Clicker");
+            setopt_(easy, kFollowLocation, 1L);
+            setopt_(easy, kMaxRedirects, 5L);
+            setopt_(easy, kProtocols, kHttps);
+            setopt_(easy, kRedirectProtocols, kHttps);
+            setopt_(easy, kFailOnError, 1L);
+            setopt_(easy, kConnectTimeout, 15L);
+            setopt_(easy, kLowSpeedLimit, 1L);
+            setopt_(easy, kLowSpeedTime, 30L);
+            setopt_(easy, kWriteFunction, &Curl::Write);
+            setopt_(easy, kWriteData, &transfer);
+            const int result = perform_(easy);
+            long      status = 0;
+            getinfo_(easy, kResponseCode, &status);
+            cleanup_(easy);
+            if (result != 0 || status != 200) return std::nullopt;
+            return std::move(transfer.body);
+        }
+
+    private:
+        using Init    = void* (*)();
+        using Setopt  = int (*)(void*, int, ...);
+        using Perform = int (*)(void*);
+        using Getinfo = int (*)(void*, int, ...);
+        using Cleanup = void (*)(void*);
+
+        struct Transfer {
+            uint64_t                  maxBytes;
+            const platform::Progress* progress;
+            std::string               body;
+        };
+
+        static constexpr int  kWriteData         = 10001;
+        static constexpr int  kUrl               = 10002;
+        static constexpr int  kUserAgent         = 10018;
+        static constexpr int  kLowSpeedLimit     = 19;
+        static constexpr int  kLowSpeedTime      = 20;
+        static constexpr int  kFailOnError       = 45;
+        static constexpr int  kFollowLocation    = 52;
+        static constexpr int  kMaxRedirects      = 68;
+        static constexpr int  kConnectTimeout    = 78;
+        static constexpr int  kProtocols         = 181;
+        static constexpr int  kRedirectProtocols = 182;
+        static constexpr int  kWriteFunction     = 20011;
+        static constexpr int  kResponseCode      = 0x200002;
+        static constexpr long kHttps             = 2;
+
+        static size_t Write(const char* data, size_t size, size_t count, void* user) {
+            auto&        transfer = *static_cast<Transfer*>(user);
+            const size_t bytes    = size * count;
+            if (transfer.body.size() + bytes > transfer.maxBytes) return 0;
+            transfer.body.append(data, bytes);
+            if (*transfer.progress && !(*transfer.progress)(transfer.body.size())) return 0;
+            return bytes;
+        }
+
+        void*   library_ = nullptr;
+        Init    init_    = nullptr;
+        Setopt  setopt_  = nullptr;
+        Perform perform_ = nullptr;
+        Getinfo getinfo_ = nullptr;
+        Cleanup cleanup_ = nullptr;
+    };
+
+    std::filesystem::path ExePath() {
+        std::error_code             error;
+        const std::filesystem::path path = std::filesystem::read_symlink("/proc/self/exe", error);
+        return error ? std::filesystem::path{} : path;
+    }
+
+    std::filesystem::path WithSuffix(const std::filesystem::path& path, const char* suffix) {
+        std::filesystem::path result = path;
+        result += suffix;
+        return result;
+    }
+
+    std::filesystem::path g_relaunchPath;
 }
 
 namespace platform {
@@ -671,9 +775,23 @@ namespace platform {
         return base.empty() ? std::filesystem::path("config.ini") : base / "jaaj-clicker" / "config.ini";
     }
 
+    std::filesystem::path LegacyConfigPath() { return {}; }
+
     std::filesystem::path CacheDirectory() {
         const std::filesystem::path base = XdgDirectory("XDG_CACHE_HOME", ".cache");
         return base.empty() ? std::filesystem::path{} : base / "jaaj-clicker";
+    }
+
+    void OpenFolder(const std::filesystem::path& folder) {
+        std::string          program = "xdg-open";
+        std::string          target  = folder.string();
+        std::array<char*, 3> argv{program.data(), target.data(), nullptr};
+        pid_t                child = 0;
+        if (posix_spawnp(&child, program.c_str(), nullptr, nullptr, argv.data(), environ) != 0) return;
+        std::thread([child] {
+            int status = 0;
+            waitpid(child, &status, 0);
+        }).detach();
     }
 
     bool PrefersFrench() {
@@ -682,5 +800,49 @@ namespace platform {
             if (value && *value) return std::string_view(value).starts_with("fr");
         }
         return false;
+    }
+
+    std::optional<std::string> HttpGet(const std::string& url, uint64_t maxBytes, const Progress& progress) {
+        Curl curl;
+        return curl.Get(url, maxBytes, progress);
+    }
+
+    const char* UpdateAssetName() { return "jaaj-clicker"; }
+
+    bool InstallUpdate(const std::string& bytes) {
+        const std::filesystem::path exe   = ExePath();
+        const std::filesystem::path fresh = WithSuffix(exe, ".new");
+        if (exe.empty()) return false;
+        {
+            std::ofstream file(fresh, std::ios::binary | std::ios::trunc);
+            if (!file.write(bytes.data(), static_cast<std::streamsize>(bytes.size())) || !file.flush()) return false;
+        }
+        std::error_code error;
+        std::filesystem::permissions(fresh,
+                                     std::filesystem::perms::owner_all | std::filesystem::perms::group_read |
+                                         std::filesystem::perms::group_exec | std::filesystem::perms::others_read |
+                                         std::filesystem::perms::others_exec,
+                                     error);
+        if (!error) std::filesystem::rename(fresh, exe, error);
+        if (error) {
+            std::filesystem::remove(fresh, error);
+            return false;
+        }
+        g_relaunchPath = exe;
+        return true;
+    }
+
+    bool RemoveUpdateLeftovers() {
+        const std::filesystem::path exe = ExePath();
+        std::error_code             error;
+        if (!exe.empty()) std::filesystem::remove(WithSuffix(exe, ".new"), error);
+        return true;
+    }
+
+    void Relaunch() {
+        if (g_relaunchPath.empty()) return;
+        std::string          program = g_relaunchPath.string();
+        std::array<char*, 2> argv{program.data(), nullptr};
+        execv(program.c_str(), argv.data());
     }
 }

@@ -14,4 +14,5 @@ namespace gui {
 
     void Render();
     bool IsDragArea(float x, float y);
+    bool ConfirmClose();
 }

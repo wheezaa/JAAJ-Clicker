@@ -1,10 +1,15 @@
 #include <cstdio>
 #include <exception>
+#include <filesystem>
+#include <fstream>
 #include <optional>
 #include <string>
 
+#include "config/Ini.h"
 #include "core/ProfileCode.h"
+#include "core/Release.h"
 #include "core/Rhythm.h"
+#include "core/Sha256.h"
 #include "core/Simulation.h"
 
 namespace {
@@ -81,6 +86,86 @@ namespace {
         Check(HitsPerSecond(synced) >= 1.99, "hit reset reaches 2 hits per second");
         Check(HitsPerSecond(plain) < 1.99, "without spikes the simulator misses some resets");
     }
+    void OldConfigMovesOnce() {
+        const std::filesystem::path root = std::filesystem::temp_directory_path() / "JAAJTests-migration";
+        std::filesystem::remove_all(root);
+        const std::filesystem::path legacy = root / "exe" / "config.ini";
+        const std::filesystem::path target = root / "appdata" / "JAAJ Clicker" / "config.ini";
+        std::filesystem::create_directories(legacy.parent_path());
+        std::ofstream(legacy) << "[Left]\nMinCps=12\n";
+
+        Check(config::MoveFileIfMissing(legacy, target), "old config moves");
+        Check(!std::filesystem::exists(legacy) && config::Ini(target).Get("Left", "MinCps") == "12",
+              "moved config keeps its values");
+
+        std::ofstream(legacy) << "[Left]\nMinCps=5\n";
+        Check(!config::MoveFileIfMissing(legacy, target), "existing config is never replaced");
+        Check(config::Ini(target).Get("Left", "MinCps") == "12", "existing config keeps its values");
+        Check(!config::MoveFileIfMissing({}, target), "no legacy path does nothing");
+        std::filesystem::remove_all(root);
+    }
+
+    constexpr char kLatestJson[] = R"({
+        "url": "https://api.github.com/repos/wheezaa/JAAJ-Clicker/releases/1",
+        "tag_name": "v3.1.0",
+        "draft": false,
+        "author": {"login": "wheezaa", "id": 1, "site_admin": false, "extra": [1, 2.5e3, null, {"a": [true]}]},
+        "body": "## What\u2019s new\r\n- **Updater** \ud83d\ude80\r\n- Fixes \"quoted\"",
+        "assets": [
+            {"name": "jaaj-clicker", "size": 10, "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+             "browser_download_url": "https://github.com/wheezaa/JAAJ-Clicker/releases/download/v3.1.0/jaaj-clicker"},
+            {"name": "JAAJ-Clicker.exe", "size": 2345678, "uploader": {"login": "wheezaa"},
+             "digest": "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+             "browser_download_url": "https://github.com/wheezaa/JAAJ-Clicker/releases/download/v3.1.0/JAAJ-Clicker.exe"}
+        ]
+    })";
+
+    void VersionsCompare() {
+        const auto current = release::ParseVersion("3.0.0");
+        const auto next    = release::ParseVersion("v3.0.10");
+        Check(current && next && *current < *next, "3.0.10 is newer than 3.0.0");
+        Check(release::ParseVersion("V4.2.1") == release::Version{4, 2, 1}, "tag with a capital V");
+        Check(!release::ParseVersion("3.0") && !release::ParseVersion("3.0.0-beta") && !release::ParseVersion("v"),
+              "incomplete or prerelease versions refused");
+    }
+
+    void LatestReleaseParses() {
+        const auto latest = release::ParseLatest(kLatestJson, "JAAJ-Clicker.exe");
+        Check(latest && latest->version == release::Version{3, 1, 0} && latest->tag == "v3.1.0", "release version");
+        Check(latest && latest->asset && latest->asset->size == 2345678, "release asset size");
+        Check(latest && latest->asset &&
+                  latest->asset->sha256 == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+              "release asset digest");
+        Check(latest && latest->asset && latest->asset->url.ends_with("/v3.1.0/JAAJ-Clicker.exe"), "release asset url");
+        Check(latest &&
+                  latest->notes ==
+                      "What\xE2\x80\x99s new\n\xE2\x80\xA2 Updater \xF0\x9F\x9A\x80\n\xE2\x80\xA2 Fixes \"quoted\"",
+              "release notes decoded and cleaned");
+        const auto mac = release::ParseLatest(kLatestJson, "JAAJ-Clicker-macOS.zip");
+        Check(mac && !mac->asset, "missing asset leaves no download");
+    }
+
+    void BrokenReleasesAreRefused() {
+        Check(!release::ParseLatest(R"({"tag_name": "v3.1.0")", "x"), "truncated json refused");
+        Check(!release::ParseLatest(R"({"tag_name": "latest"})", "x"), "tag without version refused");
+        Check(!release::ParseLatest(R"({"tag_name": "v3.1.0"} trailing)", "x"), "trailing data refused");
+        Check(!release::ParseLatest(std::string(200, '[') + std::string(200, ']'), "x"), "deep nesting refused");
+        const auto noDigest = release::ParseLatest(
+            R"({"tag_name": "v3.1.0", "body": null, "assets": [{"name": "x", "size": 3, "digest": null,
+                "browser_download_url": "https://github.com/x"}]})",
+            "x");
+        Check(noDigest && !noDigest->asset, "asset without digest is not offered");
+    }
+
+    void Sha256Matches() {
+        Check(sha256::Hex("") == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "sha256 of nothing");
+        Check(sha256::Hex("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+              "sha256 of abc");
+        Check(sha256::Hex(std::string(1000, 'a')) == "41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3",
+              "sha256 across blocks");
+    }
+
 }
 
 int main() {
@@ -89,6 +174,11 @@ int main() {
         CodeRoundTrips();
         BrokenCodesAreRefused();
         HitResetLandsEveryReset();
+        OldConfigMovesOnce();
+        VersionsCompare();
+        LatestReleaseParses();
+        BrokenReleasesAreRefused();
+        Sha256Matches();
     } catch (const std::exception& error) {
         std::printf("FAIL: unexpected exception: %s\n", error.what());
         return 1;

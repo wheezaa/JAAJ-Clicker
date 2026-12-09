@@ -19,6 +19,7 @@
 #include "core/Handle.h"
 #include "core/Input.h"
 #include "core/State.h"
+#include "core/Updater.h"
 #include "platform/Platform.h"
 #include "resource.h"
 #include "ui/Gui.h"
@@ -143,6 +144,11 @@ namespace {
         case WM_SYSCOMMAND:
             if ((wp & 0xFFF0) == SC_KEYMENU) return 0;
             break;
+        case WM_CLOSE:
+            if (gui::ConfirmClose()) break;
+            ShowWindow(hwnd, SW_RESTORE);
+            SetForegroundWindow(hwnd);
+            return 0;
         case WM_DESTROY: PostQuitMessage(0); return 0;
         default:         break;
         }
@@ -269,51 +275,62 @@ namespace {
             RenderFrame();
         }
     }
+
+    int RunApp(HINSTANCE inst) {
+        timeBeginPeriod(1);
+        platform::Initialize();
+        config::Load();
+
+        ImGui_ImplWin32_EnableDpiAwareness();
+        const float scale =
+            ImGui_ImplWin32_GetDpiScaleForMonitor(MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY));
+        HWND hwnd = CreateMainWindow(inst, scale);
+        if (!CreateDevice(hwnd)) {
+            MessageBoxW(hwnd, L"Failed to initialize Direct3D 11.", kWindowTitle, MB_ICONERROR);
+            CleanupDevice();
+            return 1;
+        }
+        InitInterface(hwnd, scale);
+
+        if (!input::Start())
+            MessageBoxW(hwnd, L"Failed to install the keyboard/mouse hooks.", kWindowTitle, MB_ICONWARNING);
+        gamelink::Start();
+        updater::Start();
+        Clicker leftClicker(MouseButton::Left);
+        Clicker rightClicker(MouseButton::Right);
+        leftClicker.Start();
+        rightClicker.Start();
+
+        ShowWindow(hwnd, SW_SHOWDEFAULT);
+        UpdateWindow(hwnd);
+        RunMessageLoop();
+
+        state::running = false;
+        input::Stop();
+        gamelink::Stop();
+        updater::Stop();
+        leftClicker.Stop();
+        rightClicker.Stop();
+        if (state::autoSave) config::Save();
+
+        ShutdownInterface();
+        UnregisterClassW(kWindowClass, inst);
+        timeEndPeriod(1);
+        return 0;
+    }
 }
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
-    const UniqueHandle mutex(CreateMutexW(nullptr, TRUE, L"JAAJClicker_SingleInstance"));
-    if (GetLastError() == ERROR_ALREADY_EXISTS) {
-        FocusRunningInstance();
-        return 0;
+    int code = 0;
+    {
+        const UniqueHandle mutex(CreateMutexW(nullptr, TRUE, L"JAAJClicker_SingleInstance"));
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            FocusRunningInstance();
+            return 0;
+        }
+        code = RunApp(inst);
+        ReleaseMutex(mutex.Get());
     }
-
-    timeBeginPeriod(1);
-    platform::Initialize();
-    config::Load();
-
-    ImGui_ImplWin32_EnableDpiAwareness();
-    const float scale = ImGui_ImplWin32_GetDpiScaleForMonitor(MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY));
-    HWND        hwnd  = CreateMainWindow(inst, scale);
-    if (!CreateDevice(hwnd)) {
-        MessageBoxW(hwnd, L"Failed to initialize Direct3D 11.", kWindowTitle, MB_ICONERROR);
-        CleanupDevice();
-        return 1;
-    }
-    InitInterface(hwnd, scale);
-
-    if (!input::Start())
-        MessageBoxW(hwnd, L"Failed to install the keyboard/mouse hooks.", kWindowTitle, MB_ICONWARNING);
-    gamelink::Start();
-    Clicker leftClicker(MouseButton::Left);
-    Clicker rightClicker(MouseButton::Right);
-    leftClicker.Start();
-    rightClicker.Start();
-
-    ShowWindow(hwnd, SW_SHOWDEFAULT);
-    UpdateWindow(hwnd);
-    RunMessageLoop();
-
-    state::running = false;
-    input::Stop();
-    gamelink::Stop();
-    leftClicker.Stop();
-    rightClicker.Stop();
-    config::Save();
-
-    ShutdownInterface();
-    UnregisterClassW(kWindowClass, inst);
-    timeEndPeriod(1);
-    ReleaseMutex(mutex.Get());
-    return 0;
+    if (updater::RestartRequested()) platform::Relaunch();
+    return code;
 }
