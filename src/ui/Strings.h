@@ -10,6 +10,7 @@ namespace strings {
         const char* saved          = "";
         const char* tabClicker     = "";
         const char* tabArena       = "";
+        const char* tabCombat      = "";
         const char* tabSettings    = "";
 
         const char* linkLinked          = "";
@@ -44,6 +45,23 @@ namespace strings {
         const char* inventoryHint   = "";
         const char* breakBlocks     = "";
         const char* breakBlocksHint = "";
+        const char* sprintReset     = "";
+        const char* sprintResetHint = "";
+        const char* tapWTap         = "";
+        const char* tapSTap         = "";
+        const char* tapBlockHit     = "";
+        const char* tapWTapHint     = "";
+        const char* tapSTapHint     = "";
+        const char* tapBlockHitHint = "";
+        const char* tapDelay        = "";
+        const char* tapDuration     = "";
+        const char* tapChance       = "";
+        const char* tapAuto         = "";
+        const char* tapRange        = "";
+        const char* tapRangeHint    = "";
+        const char* blocksUnit      = "";
+        const char* jumpReset       = "";
+        const char* jumpResetHint   = "";
         const char* needsLink       = "";
         const char* off             = "";
         const char* clicking        = "";
@@ -58,7 +76,7 @@ namespace strings {
         const char* rename          = "";
 
         const char* spikesIntro    = "";
-        const char* spikesNoLink   = "";
+        const char* combatNoLink   = "";
         const char* light          = "";
         const char* lightDesc      = "";
         const char* combo          = "";
@@ -113,6 +131,16 @@ namespace strings {
         const char* statsNoLink        = "";
         const char* latencyHint        = "";
         const char* latencyDefaultHint = "";
+        const char* latencyPingHint    = "";
+        const char* latencySource      = "";
+        const char* latencySourceHint  = "";
+        const char* latencyAuto        = "";
+        const char* latencyPing        = "";
+        const char* latencyHits        = "";
+        const char* resets             = "";
+        const char* resetsIntro        = "";
+        const char* timing             = "";
+        const char* latencySourceLink  = "";
 
         const char* profiles         = "";
         const char* importButton     = "";

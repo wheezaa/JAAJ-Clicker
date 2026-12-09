@@ -44,6 +44,11 @@ namespace {
         Check(!s.inventory && s.allowBreakingBlocks && !s.rightEnabled, "golden flags 3");
         Check(s.spikeHeight == SpikeHeight::Target, "golden height");
         Check(s.leftItemMask == 5 && s.rightItemMask == 2, "golden item masks");
+        Check(!s.sprintReset && s.tapMode == TapMode::WTap && s.latencySource == LatencySource::Auto,
+              "golden code keeps the new defaults");
+        Check(s.tapDelay == 0.0f && s.tapDuration == 0.0f && s.tapChance == 100.0f && s.tapRange == 2.8f &&
+                  !s.jumpReset && s.jumpChance == 100.0f,
+              "golden code keeps the tap values");
     }
 
     void CodeRoundTrips() {
@@ -53,10 +58,26 @@ namespace {
         profile.settings.rodMaxCps                  = 5.5f;
         profile.settings.spikeHitSync               = false;
         profile.settings.rightItemMask              = 4;
+        profile.settings.sprintReset                = true;
+        profile.settings.tapMode                    = TapMode::BlockHit;
+        profile.settings.tapDelay                   = 35.0f;
+        profile.settings.tapDuration                = 120.5f;
+        profile.settings.tapChance                  = 60.0f;
+        profile.settings.tapRange                   = 3.0f;
+        profile.settings.jumpReset                  = true;
+        profile.settings.jumpChance                 = 85.0f;
+        profile.settings.latencySource              = LatencySource::Ping;
         const std::optional<profiles::Profile> back = profilecode::Decode(profilecode::Encode(profile));
         Check(back && back->name == profile.name, "round trip name");
         Check(back && back->settings.leftMinCps == 12.5f && back->settings.rodMaxCps == 5.5f, "round trip values");
         Check(back && !back->settings.spikeHitSync && back->settings.rightItemMask == 4, "round trip flags");
+        Check(back && back->settings.sprintReset && back->settings.tapMode == TapMode::BlockHit &&
+                  back->settings.latencySource == LatencySource::Ping,
+              "round trip sprint reset and latency source");
+        Check(back && back->settings.tapDelay == 35.0f && back->settings.tapDuration == 120.5f &&
+                  back->settings.tapChance == 60.0f && back->settings.tapRange == 3.0f,
+              "round trip tap values");
+        Check(back && back->settings.jumpReset && back->settings.jumpChance == 85.0f, "round trip jump reset");
     }
 
     void BrokenCodesAreRefused() {

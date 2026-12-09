@@ -7,36 +7,48 @@
 #include <vector>
 
 enum class SpikeHeight : int { AboveMax, Target };
+enum class LatencySource : int { Auto, Ping, Hits };
+enum class LatencyOrigin : int { Default, Ping, Hits };
+enum class TapMode : int { WTap, STap, BlockHit };
 
 struct Settings {
-    bool        leftEnabled         = true;
-    float       leftMinCps          = 10.0f;
-    float       leftMaxCps          = 14.0f;
-    bool        leftSpikes          = false;
-    SpikeHeight spikeHeight         = SpikeHeight::AboveMax;
-    float       spikeMinBoost       = 3.0f;
-    float       spikeMaxBoost       = 6.0f;
-    float       spikeMinTarget      = 16.0f;
-    float       spikeMaxTarget      = 19.0f;
-    float       spikeMinDuration    = 200.0f;
-    float       spikeMaxDuration    = 400.0f;
-    float       spikeRamp           = 0.0f;
-    float       spikeMinEvery       = 1.0f;
-    float       spikeMaxEvery       = 3.0f;
-    float       spikeCooldown       = 400.0f;
-    bool        spikeRandom         = true;
-    bool        spikesOnPlayers     = true;
-    bool        spikeOpener         = true;
-    bool        spikeHitSync        = true;
-    bool        spikeCounter        = true;
-    float       spikeSyncOffset     = 0.0f;
-    bool        jitter              = false;
-    float       jitterStrength      = 2.0f;
-    bool        inventory           = false;
-    float       inventoryMinCps     = 8.0f;
-    float       inventoryMaxCps     = 10.0f;
-    bool        allowBreakingBlocks = false;
-    uint8_t     leftItemMask        = 0;
+    bool          leftEnabled         = true;
+    float         leftMinCps          = 10.0f;
+    float         leftMaxCps          = 14.0f;
+    bool          leftSpikes          = false;
+    SpikeHeight   spikeHeight         = SpikeHeight::AboveMax;
+    float         spikeMinBoost       = 3.0f;
+    float         spikeMaxBoost       = 6.0f;
+    float         spikeMinTarget      = 16.0f;
+    float         spikeMaxTarget      = 19.0f;
+    float         spikeMinDuration    = 200.0f;
+    float         spikeMaxDuration    = 400.0f;
+    float         spikeRamp           = 0.0f;
+    float         spikeMinEvery       = 1.0f;
+    float         spikeMaxEvery       = 3.0f;
+    float         spikeCooldown       = 400.0f;
+    bool          spikeRandom         = true;
+    bool          spikesOnPlayers     = true;
+    bool          spikeOpener         = true;
+    bool          spikeHitSync        = true;
+    bool          spikeCounter        = true;
+    float         spikeSyncOffset     = 0.0f;
+    bool          jitter              = false;
+    float         jitterStrength      = 2.0f;
+    bool          inventory           = false;
+    float         inventoryMinCps     = 8.0f;
+    float         inventoryMaxCps     = 10.0f;
+    bool          allowBreakingBlocks = false;
+    LatencySource latencySource       = LatencySource::Auto;
+    bool          sprintReset         = false;
+    TapMode       tapMode             = TapMode::WTap;
+    float         tapDelay            = 0.0f;
+    float         tapDuration         = 0.0f;
+    float         tapChance           = 100.0f;
+    float         tapRange            = 2.8f;
+    bool          jumpReset           = false;
+    float         jumpChance          = 100.0f;
+    uint8_t       leftItemMask        = 0;
 
     bool    rightEnabled  = false;
     float   rightMinCps   = 14.0f;
@@ -49,23 +61,31 @@ struct Settings {
 };
 
 namespace limits {
-    constexpr float kMinCps        = 1.0f;
-    constexpr float kMaxCps        = 30.0f;
-    constexpr float kMinJitter     = 1.0f;
-    constexpr float kMaxJitter     = 10.0f;
-    constexpr float kMinBoost      = 1.0f;
-    constexpr float kMaxBoost      = 10.0f;
-    constexpr float kMinDuration   = 50.0f;
-    constexpr float kMaxDuration   = 1000.0f;
-    constexpr float kMinRamp       = 0.0f;
-    constexpr float kMaxRamp       = 300.0f;
-    constexpr float kMinEvery      = 0.5f;
-    constexpr float kMaxEvery      = 10.0f;
-    constexpr float kMinCooldown   = 0.0f;
-    constexpr float kMaxCooldown   = 3000.0f;
-    constexpr float kMinSyncOffset = -100.0f;
-    constexpr float kMaxSyncOffset = 100.0f;
-    constexpr float kValueStep     = 0.1f;
+    constexpr float kMinCps         = 1.0f;
+    constexpr float kMaxCps         = 30.0f;
+    constexpr float kMinJitter      = 1.0f;
+    constexpr float kMaxJitter      = 10.0f;
+    constexpr float kMinBoost       = 1.0f;
+    constexpr float kMaxBoost       = 10.0f;
+    constexpr float kMinDuration    = 50.0f;
+    constexpr float kMaxDuration    = 1000.0f;
+    constexpr float kMinRamp        = 0.0f;
+    constexpr float kMaxRamp        = 300.0f;
+    constexpr float kMinEvery       = 0.5f;
+    constexpr float kMaxEvery       = 10.0f;
+    constexpr float kMinCooldown    = 0.0f;
+    constexpr float kMaxCooldown    = 3000.0f;
+    constexpr float kMinSyncOffset  = -100.0f;
+    constexpr float kMaxSyncOffset  = 100.0f;
+    constexpr float kMinTapDelay    = 0.0f;
+    constexpr float kMaxTapDelay    = 150.0f;
+    constexpr float kMinTapDuration = 0.0f;
+    constexpr float kMaxTapDuration = 300.0f;
+    constexpr float kMinTapChance   = 1.0f;
+    constexpr float kMaxTapChance   = 100.0f;
+    constexpr float kMinTapRange    = 2.0f;
+    constexpr float kMaxTapRange    = 3.5f;
+    constexpr float kValueStep      = 0.1f;
 
     inline float Snap(float value, float lo, float hi) {
         return std::clamp(std::round(value / kValueStep) * kValueStep, lo, hi);
@@ -82,14 +102,14 @@ struct ClickMark {
 };
 
 struct FightStats {
-    int    hits            = 0;
-    int    clicksOnTarget  = 0;
-    double hitGapTotalMs   = 0.0;
-    int    hitGaps         = 0;
-    int    combo           = 0;
-    int    bestCombo       = 0;
-    double latencyMs       = 0.0;
-    bool   latencyMeasured = false;
+    int           hits           = 0;
+    int           clicksOnTarget = 0;
+    double        hitGapTotalMs  = 0.0;
+    int           hitGaps        = 0;
+    int           combo          = 0;
+    int           bestCombo      = 0;
+    double        latencyMs      = 0.0;
+    LatencyOrigin latencyOrigin  = LatencyOrigin::Default;
 };
 
 namespace state {

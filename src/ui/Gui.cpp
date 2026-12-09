@@ -55,7 +55,7 @@ namespace {
     constexpr double   kPreviewMs    = 5000.0;
     constexpr uint32_t kPreviewSeed  = 7;
 
-    enum class Page { Clicker, Spikes, Arena, Settings };
+    enum class Page { Clicker, Combat, Arena, Settings };
 
     struct Rect {
         ImVec2 min;
@@ -500,7 +500,7 @@ namespace {
         return FormatValue(lo) + "–" + FormatValue(*hi);
     }
 
-    enum class ValueKind { Plain, Boost, Milliseconds, Every, Ramp, Offset };
+    enum class ValueKind { Plain, Boost, Milliseconds, Every, Ramp, Offset, TapLength, Percent, Blocks };
 
     std::string FormatKind(ValueKind kind, float lo, const float* hi) {
         switch (kind) {
@@ -511,9 +511,12 @@ namespace {
             std::snprintf(text, sizeof(text), T().every, FormatRange(lo, hi).c_str());
             return text;
         }
-        case ValueKind::Ramp:   return lo <= 0.0f ? std::string(T().instant) : FormatValue(lo) + " ms";
-        case ValueKind::Offset: return (lo > 0.0f ? "+" : "") + FormatValue(lo) + " ms";
-        default:                return FormatRange(lo, hi);
+        case ValueKind::Ramp:      return lo <= 0.0f ? std::string(T().instant) : FormatValue(lo) + " ms";
+        case ValueKind::Offset:    return (lo > 0.0f ? "+" : "") + FormatValue(lo) + " ms";
+        case ValueKind::TapLength: return lo <= 0.0f ? std::string(T().tapAuto) : FormatValue(lo) + " ms";
+        case ValueKind::Percent:   return FormatValue(lo) + " %";
+        case ValueKind::Blocks:    return FormatValue(lo) + " " + T().blocksUnit;
+        default:                   return FormatRange(lo, hi);
         }
     }
 
@@ -1085,12 +1088,6 @@ namespace {
         }
     }
 
-    std::string HeightText(const Settings& s) {
-        if (s.spikeHeight == SpikeHeight::AboveMax)
-            return FormatKind(ValueKind::Boost, s.spikeMinBoost, &s.spikeMaxBoost);
-        return FormatRange(s.spikeMinTarget, &s.spikeMaxTarget) + " CPS";
-    }
-
     struct Preview {
         bool        valid = false;
         Settings    settings;
@@ -1460,8 +1457,11 @@ namespace {
             const char* label;
             Page        page;
         };
-        const Tab tabs[] = {{t.tabClicker, Page::Clicker}, {t.tabArena, Page::Arena}, {t.tabSettings, Page::Settings}};
-        ImDrawList*  dl  = ImGui::GetWindowDrawList();
+        const Tab    tabs[] = {{t.tabClicker, Page::Clicker},
+                               {t.tabCombat, Page::Combat},
+                               {t.tabArena, Page::Arena},
+                               {t.tabSettings, Page::Settings}};
+        ImDrawList*  dl     = ImGui::GetWindowDrawList();
         const ImVec2 origin = ImGui::GetWindowPos();
         float        x      = origin.x + S(kPageX);
         const float  y      = origin.y + S(68.0f);
@@ -1473,7 +1473,7 @@ namespace {
             const ImVec2 b        = a + ImVec2(w, S(32.0f));
             const Hit    hit      = Press("##tab", a, b - a);
             const float  hover    = HoverOf(hit);
-            const bool   selected = g_page == tab.page || (tab.page == Page::Clicker && g_page == Page::Spikes);
+            const bool   selected = g_page == tab.page;
             if (selected)
                 Raised(dl, a, b, S(8.0f), 0.0f, 0.10f);
             else
@@ -1530,24 +1530,44 @@ namespace {
                 theme::kTextSecondary);
     }
 
-    float SpikesRow(Settings& s, ImDrawList* dl, float x, float y, float width) {
+    const char* TapName(TapMode mode) {
         const strings::Text& t = T();
-        PutLine(dl, x, y + S(6.0f), t.spikes, 13.0f, 20.0f, theme::kTextSecondary);
+        switch (mode) {
+        case TapMode::STap:     return t.tapSTap;
+        case TapMode::BlockHit: return t.tapBlockHit;
+        case TapMode::WTap:     break;
+        }
+        return t.tapWTap;
+    }
+
+    std::string CombatSummary(const Settings& s) {
+        std::string text;
+        auto        add = [&text](const char* part) {
+            if (!text.empty()) text += " · ";
+            text += part;
+        };
+        if (s.leftSpikes) add(PresetName(MatchingPreset(s)));
+        if (s.sprintReset) add(TapName(s.tapMode));
+        if (s.jumpReset) add(T().jumpReset);
+        return text;
+    }
+
+    float CombatRow(const Settings& s, ImDrawList* dl, float x, float y, float width) {
+        const strings::Text& t = T();
+        PutLine(dl, x, y + S(6.0f), t.tabCombat, 13.0f, 20.0f, theme::kTextSecondary);
         const ImVec2 a(x + S(kLabelWidth + 12.0f), y);
         const ImVec2 b(x + width, y + S(32.0f));
-        const Hit    hit = Press("##spikes", a, b - a);
+        const Hit    hit = Press("##combat", a, b - a);
         Raised(dl, a, b, S(8.0f), HoverOf(hit));
-        dl->AddCircleFilled(a + V(16, 16), S(4.0f), Col(s.leftSpikes ? theme::kSpike : theme::Line(theme::kChipLine)));
-        const char* summary = s.leftSpikes ? PresetName(MatchingPreset(s)) : t.off;
-        PutLine(dl, a.x + S(28.0f), a.y + S(6.0f), summary, 14.0f, 20.0f,
-                s.leftSpikes ? theme::kText : theme::kTextSecondary, Weight::Semibold);
-        if (s.leftSpikes) {
-            const std::string height = HeightText(s);
-            PutLine(dl, b.x - S(32.0f) - TextWidth(height, 13.0f), a.y + S(6.0f), height.c_str(), 13.0f, 20.0f,
-                    theme::kTextMuted);
-        }
+        const std::string summary = CombatSummary(s);
+        const bool        on      = !summary.empty();
+        dl->AddCircleFilled(a + V(16, 16), S(4.0f), Col(on ? theme::kSpike : theme::Line(theme::kChipLine)));
+        dl->PushClipRect(a, ImVec2(b.x - S(32.0f), b.y), true);
+        PutLine(dl, a.x + S(28.0f), a.y + S(6.0f), on ? summary.c_str() : t.off, 14.0f, 20.0f,
+                on ? theme::kText : theme::kTextSecondary, Weight::Semibold);
+        dl->PopClipRect();
         DrawIcon(dl, Icon::ChevronRight, ImVec2(b.x - S(24.0f), a.y + S(8.0f)), theme::kTextMuted);
-        if (hit.clicked) g_page = Page::Spikes;
+        if (hit.clicked) g_page = Page::Combat;
         return S(32.0f);
     }
 
@@ -1681,7 +1701,7 @@ namespace {
                               {&Settings::leftMinCps, &Settings::leftMaxCps, limits::kMinCps, limits::kMaxCps},
                               t.editLeft);
                 y += S(16.0f);
-                y += SpikesRow(s, dl, x, y, inner);
+                y += CombatRow(s, dl, x, y, inner);
                 y += S(16.0f);
                 y += ItemsBlock(dl, x, y, inner, items::kLeftCategories, s.leftItemMask, linked);
                 y += S(16.0f);
@@ -1733,6 +1753,67 @@ namespace {
         if (hit.clicked || slider.wantsEdit) OpenEdit(label, s, field);
         ImGui::PopID();
         return S(44.0f);
+    }
+
+    const char* TapHint(TapMode mode) {
+        const strings::Text& t = T();
+        switch (mode) {
+        case TapMode::STap:     return t.tapSTapHint;
+        case TapMode::BlockHit: return t.tapBlockHitHint;
+        case TapMode::WTap:     break;
+        }
+        return t.tapWTapHint;
+    }
+
+    float SprintResetRows(Settings& s, ImDrawList* dl, float x, float y, float width) {
+        const strings::Text& t   = T();
+        const float          top = y;
+        y += SwitchRow("##sprintreset", ImVec2(x, y), width, t.sprintReset, t.sprintResetHint, theme::kTextMuted,
+                       &s.sprintReset)
+                 .height;
+        if (!s.sprintReset) return y - top;
+
+        y += S(12.0f);
+        const SegmentItem modes[] = {{t.tapWTap, nullptr}, {t.tapSTap, nullptr}, {t.tapBlockHit, nullptr}};
+        const int picked = Segment("##tapmode", ImVec2(x, y), width, S(28.0f), modes, static_cast<int>(s.tapMode),
+                                   theme::kDeep, S(10.0f), 13.0f);
+        if (picked >= 0) s.tapMode = static_cast<TapMode>(picked);
+        y += S(28.0f + 8.0f + 8.0f);
+        y += WrapText(dl, ImVec2(x, y), width, TapHint(s.tapMode), 12.0f, 16.0f, theme::kTextMuted) + S(12.0f);
+
+        y += StackedRow("##tapdelay", x, y, width, t.tapDelay, s,
+                        {&Settings::tapDelay, nullptr, limits::kMinTapDelay, limits::kMaxTapDelay},
+                        ValueKind::Milliseconds, 5.0f) +
+             S(12.0f);
+        y += StackedRow("##tapduration", x, y, width, t.tapDuration, s,
+                        {&Settings::tapDuration, nullptr, limits::kMinTapDuration, limits::kMaxTapDuration},
+                        ValueKind::TapLength, 5.0f) +
+             S(12.0f);
+        y += StackedRow("##tapchance", x, y, width, t.tapChance, s,
+                        {&Settings::tapChance, nullptr, limits::kMinTapChance, limits::kMaxTapChance},
+                        ValueKind::Percent, 5.0f);
+        if (s.tapDuration <= 0.0f) {
+            y += S(12.0f);
+            y += StackedRow("##taprange", x, y, width, t.tapRange, s,
+                            {&Settings::tapRange, nullptr, limits::kMinTapRange, limits::kMaxTapRange},
+                            ValueKind::Blocks, 0.1f);
+            y += S(4.0f) + WrapText(dl, ImVec2(x, y), width, t.tapRangeHint, 12.0f, 16.0f, theme::kTextMuted);
+        }
+        return y - top;
+    }
+
+    float JumpResetRows(Settings& s, float x, float y, float width) {
+        const strings::Text& t   = T();
+        const float          top = y;
+        y +=
+            SwitchRow("##jumpreset", ImVec2(x, y), width, t.jumpReset, t.jumpResetHint, theme::kTextMuted, &s.jumpReset)
+                .height;
+        if (!s.jumpReset) return y - top;
+        y += S(12.0f);
+        y += StackedRow("##jumpchance", x, y, width, t.tapChance, s,
+                        {&Settings::jumpChance, nullptr, limits::kMinTapChance, limits::kMaxTapChance},
+                        ValueKind::Percent, 5.0f);
+        return y - top;
     }
 
     float ShapeCard(Settings& s, ImVec2 pos, float width) {
@@ -1807,17 +1888,6 @@ namespace {
         y += S(12.0f);
         y += SwitchRow("##counter", ImVec2(x, y), inner, t.counter, t.counterHint, theme::kTextMuted, &s.spikeCounter)
                  .height;
-        y += S(12.0f);
-
-        const float lineY = std::floor(y) + 0.5f;
-        dl->AddLine(ImVec2(x, lineY), ImVec2(x + inner, lineY), Col(theme::Line(theme::kLine)), 1.0f);
-        y += S(12.0f);
-        {
-            const AlphaScope dim(0.4f + 0.6f * Animate("##timingdim", s.spikeHitSync ? 1.0f : 0.0f));
-            y += StackedRow("##timing", x, y, inner, t.hitResetTiming, s,
-                            {&Settings::spikeSyncOffset, nullptr, limits::kMinSyncOffset, limits::kMaxSyncOffset},
-                            ValueKind::Offset, 5.0f, false);
-        }
         y += S(kPad);
         return y - pos.y;
     }
@@ -1862,7 +1932,8 @@ namespace {
                 theme::kTextSecondary);
         char latency[64];
         std::snprintf(latency, sizeof(latency),
-                      state::GetFightStats().latencyMeasured ? t.latencyValue : t.latencyDefault,
+                      state::GetFightStats().latencyOrigin != LatencyOrigin::Default ? t.latencyValue
+                                                                                     : t.latencyDefault,
                       static_cast<int>(std::lround(g_preview.latencyMs)));
         PutLine(dl, x + inner - TextWidth(latency, 12.0f), y, latency, 12.0f, 20.0f, theme::kTextMuted);
         y += S(20.0f + kPad);
@@ -1870,25 +1941,39 @@ namespace {
         return y - pos.y;
     }
 
-    float SpikesPage(Settings& s, ImVec2 origin, bool linked) {
+    float LatencySourceRow(Settings& s, ImDrawList* dl, float x, float y, float width);
+
+    float SectionHead(const char* id, ImVec2 pos, float width, const char* title, const char* intro, bool* toggle) {
+        ImDrawList* dl    = ImGui::GetWindowDrawList();
+        const float textW = width - (toggle ? S(40.0f + 16.0f) : 0.0f);
+        const float headH = S(28.0f) + WrapHeight(textW, intro, 13.0f, 20.0f);
+        PutLine(dl, pos.x, pos.y, title, 20.0f, 28.0f, theme::kText, Weight::Semibold);
+        WrapText(dl, ImVec2(pos.x, pos.y + S(28.0f)), textW, intro, 13.0f, 20.0f, theme::kTextSecondary);
+        if (toggle) Toggle(id, ImVec2(pos.x + width - S(40.0f), pos.y + (headH - S(24.0f)) * 0.5f), toggle);
+        return headH;
+    }
+
+    float FineTuneBar(ImDrawList* dl, ImVec2 a, float width) {
         const strings::Text& t     = T();
-        ImDrawList*          dl    = ImGui::GetWindowDrawList();
-        const float          width = S(kPageWidth);
-        float                y     = origin.y;
+        const ImVec2         b     = a + ImVec2(width, S(48.0f));
+        const Hit            hit   = Press("##finetune", a, b - a);
+        const float          hover = HoverOf(hit);
+        Fill(dl, a, b, Mix(theme::kCard, theme::kRaised, 0.5f * hover), S(12.0f));
+        Outline(dl, a, b, theme::Line(theme::kCardLine), S(12.0f));
+        PutLine(dl, a.x + S(20.0f), a.y + S(14.0f), t.fineTune, 14.0f, 20.0f, theme::kText, Weight::Semibold);
+        const float turn = Animate(AnimKey(hit.id, 3), g_fineTuneOpen ? 1.0f : 0.0f);
+        DrawIcon(dl, Icon::ChevronDown, ImVec2(b.x - S(32.0f), a.y + S(16.0f)), theme::kTextMuted, turn * kPi);
+        PutLine(dl, b.x - S(44.0f) - TextWidth(t.fineTuneHint, 12.0f), a.y + S(14.0f), t.fineTuneHint, 12.0f, 20.0f,
+                theme::kTextMuted);
+        if (hit.clicked) g_fineTuneOpen = !g_fineTuneOpen;
+        return S(48.0f);
+    }
 
-        const float textX  = origin.x + S(32.0f + 12.0f);
-        const float textW  = width - S(32.0f + 12.0f + 12.0f + 40.0f);
-        const float introH = WrapHeight(textW, t.spikesIntro, 13.0f, 20.0f);
-        const float headH  = S(28.0f) + introH;
-        if (IconButton("##back", ImVec2(origin.x, y + (headH - S(32.0f)) * 0.5f), Icon::ChevronLeft, t.tabClicker,
-                       true))
-            g_page = Page::Clicker;
-        PutLine(dl, textX, y, t.spikes, 20.0f, 28.0f, theme::kText, Weight::Semibold);
-        WrapText(dl, ImVec2(textX, y + S(28.0f)), textW, t.spikesIntro, 13.0f, 20.0f, theme::kTextSecondary);
-        Toggle("##spikeson", ImVec2(origin.x + width - S(40.0f), y + (headH - S(24.0f)) * 0.5f), &s.leftSpikes);
-        y += headH + S(16.0f);
-
-        if (!linked) y += Warning(dl, ImVec2(origin.x, y), width, t.spikesNoLink) + S(16.0f);
+    float SpikesSection(Settings& s, ImVec2 origin, float width) {
+        const strings::Text& t  = T();
+        ImDrawList*          dl = ImGui::GetWindowDrawList();
+        float                y  = origin.y;
+        y += SectionHead("##spikeson", origin, width, t.spikes, t.spikesIntro, &s.leftSpikes) + S(16.0f);
 
         const AlphaScope  dim(0.4f + 0.6f * Animate("##spikesdim", s.leftSpikes ? 1.0f : 0.0f));
         const int         match     = MatchingPreset(s);
@@ -1903,25 +1988,8 @@ namespace {
             g_fineTuneOpen = true;
         }
         y += S(60.0f + 16.0f);
-
-        y += PreviewCard(s, ImVec2(origin.x, y), width);
-        y += S(16.0f);
-
-        {
-            const ImVec2 a(origin.x, y);
-            const ImVec2 b     = a + ImVec2(width, S(48.0f));
-            const Hit    hit   = Press("##finetune", a, b - a);
-            const float  hover = HoverOf(hit);
-            Fill(dl, a, b, Mix(theme::kCard, theme::kRaised, 0.5f * hover), S(12.0f));
-            Outline(dl, a, b, theme::Line(theme::kCardLine), S(12.0f));
-            PutLine(dl, a.x + S(20.0f), a.y + S(14.0f), t.fineTune, 14.0f, 20.0f, theme::kText, Weight::Semibold);
-            const float turn = Animate(AnimKey(hit.id, 3), g_fineTuneOpen ? 1.0f : 0.0f);
-            DrawIcon(dl, Icon::ChevronDown, ImVec2(b.x - S(32.0f), a.y + S(16.0f)), theme::kTextMuted, turn * kPi);
-            PutLine(dl, b.x - S(44.0f) - TextWidth(t.fineTuneHint, 12.0f), a.y + S(14.0f), t.fineTuneHint, 12.0f, 20.0f,
-                    theme::kTextMuted);
-            if (hit.clicked) g_fineTuneOpen = !g_fineTuneOpen;
-            y += S(48.0f);
-        }
+        y += PreviewCard(s, ImVec2(origin.x, y), width) + S(16.0f);
+        y += FineTuneBar(dl, ImVec2(origin.x, y), width);
 
         if (g_fineTuneOpen) {
             y += S(16.0f);
@@ -1933,6 +2001,63 @@ namespace {
             Card(right, right + ImVec2(cardW, h));
             y += h;
         }
+        return y - origin.y;
+    }
+
+    float SprintResetCard(Settings& s, ImVec2 pos, float width) {
+        const float y = pos.y + S(kPad);
+        return S(kPad) + SprintResetRows(s, ImGui::GetWindowDrawList(), pos.x + S(kPad), y, width - S(kPad * 2.0f)) +
+               S(kPad);
+    }
+
+    float JumpResetCard(Settings& s, ImVec2 pos, float width) {
+        const float y = pos.y + S(kPad);
+        return S(kPad) + JumpResetRows(s, pos.x + S(kPad), y, width - S(kPad * 2.0f)) + S(kPad);
+    }
+
+    float TimingCard(Settings& s, ImVec2 pos, float width) {
+        const strings::Text& t     = T();
+        ImDrawList*          dl    = ImGui::GetWindowDrawList();
+        const float          x     = pos.x + S(kPad);
+        const float          inner = width - S(kPad * 2.0f);
+        float                y     = pos.y + S(kPad);
+
+        PutLine(dl, x, y, t.timing, 14.0f, 20.0f, theme::kText, Weight::Semibold);
+        y += S(20.0f + 16.0f);
+        y += LatencySourceRow(s, dl, x, y, inner) + S(8.0f);
+        const AlphaScope dim(0.4f + 0.6f * Animate("##timingdim", s.leftSpikes && s.spikeHitSync ? 1.0f : 0.0f));
+        y += StackedRow("##timing", x, y, inner, t.hitResetTiming, s,
+                        {&Settings::spikeSyncOffset, nullptr, limits::kMinSyncOffset, limits::kMaxSyncOffset},
+                        ValueKind::Offset, 5.0f, false);
+        y += S(kPad);
+        return y - pos.y;
+    }
+
+    float ResetsSection(Settings& s, ImVec2 origin, float width) {
+        const strings::Text& t     = T();
+        float                y     = origin.y;
+        const float          cardW = (width - S(kGap)) * 0.5f;
+        y += SectionHead("##resets", origin, width, t.resets, t.resetsIntro, nullptr) + S(16.0f);
+
+        const ImVec2 left(origin.x, y);
+        const ImVec2 right(origin.x + cardW + S(kGap), y);
+        const float  sprintH = SprintResetCard(s, left, cardW);
+        const float  jumpH   = JumpResetCard(s, right, cardW);
+        const ImVec2 timing  = right + ImVec2(0.0f, jumpH + S(kGap));
+        const float  timingH = std::max(TimingCard(s, timing, cardW), sprintH - jumpH - S(kGap));
+        const float  h       = std::max(sprintH, jumpH + S(kGap) + timingH);
+        Card(left, left + ImVec2(cardW, h));
+        Card(right, right + ImVec2(cardW, jumpH));
+        Card(timing, timing + ImVec2(cardW, timingH));
+        return y + h - origin.y;
+    }
+
+    float CombatPage(Settings& s, ImVec2 origin, bool linked) {
+        const float width = S(kPageWidth);
+        float       y     = origin.y;
+        if (!linked) y += Warning(ImGui::GetWindowDrawList(), ImVec2(origin.x, y), width, T().combatNoLink) + S(24.0f);
+        y += SpikesSection(s, ImVec2(origin.x, y), width) + S(40.0f);
+        y += ResetsSection(s, ImVec2(origin.x, y), width);
         return y - origin.y;
     }
 
@@ -2030,7 +2155,57 @@ namespace {
         return y - pos.y;
     }
 
-    float StatsCard(ImVec2 pos, float width, bool linked) {
+    const char* LatencyHint(LatencyOrigin origin) {
+        const strings::Text& t = T();
+        switch (origin) {
+        case LatencyOrigin::Ping:    return t.latencyPingHint;
+        case LatencyOrigin::Hits:    return t.latencyHint;
+        case LatencyOrigin::Default: break;
+        }
+        return t.latencyDefaultHint;
+    }
+
+    float LatencyLine(ImDrawList* dl, const FightStats& f, float x, float y, float width) {
+        const strings::Text& t     = T();
+        const bool           known = f.latencyOrigin != LatencyOrigin::Default;
+        char                 text[64];
+        std::snprintf(text, sizeof(text), known ? t.latencyValue : t.latencyDefault,
+                      static_cast<int>(std::lround(CurrentLatency())));
+        dl->AddCircleFilled(ImVec2(x + S(4.0f), y + S(10.0f)), S(4.0f),
+                            Col(known ? theme::kPositive : theme::kTextMuted));
+        PutLine(dl, x + S(16.0f), y, text, 14.0f, 20.0f, theme::kText, Weight::Semibold);
+        return S(20.0f) + WrapText(dl, ImVec2(x + S(16.0f), y + S(20.0f)), width - S(16.0f),
+                                   LatencyHint(f.latencyOrigin), 12.0f, 16.0f, theme::kTextMuted);
+    }
+
+    const char* LatencySourceName(LatencySource source) {
+        const strings::Text& t = T();
+        switch (source) {
+        case LatencySource::Ping: return t.latencyPing;
+        case LatencySource::Hits: return t.latencyHits;
+        case LatencySource::Auto: break;
+        }
+        return t.latencyAuto;
+    }
+
+    float LatencySourceRow(Settings& s, ImDrawList* dl, float x, float y, float width) {
+        const strings::Text& t       = T();
+        const SegmentItem    items[] = {
+            {t.latencyAuto, nullptr},
+            {t.latencyPing, nullptr},
+            {t.latencyHits, nullptr},
+        };
+        const float top = y;
+        PutLine(dl, x, y, t.latencySource, 14.0f, 20.0f, theme::kText, Weight::Semibold);
+        y += S(20.0f);
+        y += WrapText(dl, ImVec2(x, y), width, t.latencySourceHint, 12.0f, 16.0f, theme::kTextMuted) + S(8.0f);
+        const int picked = Segment("##latencysource", ImVec2(x, y), width, S(32.0f), items,
+                                   static_cast<int>(s.latencySource), theme::kPage, S(10.0f), 13.0f);
+        if (picked >= 0) s.latencySource = static_cast<LatencySource>(picked);
+        return y + S(32.0f + 8.0f) - top;
+    }
+
+    float StatsCard(const Settings& s, ImVec2 pos, float width, bool linked) {
         const strings::Text& t     = T();
         ImDrawList*          dl    = ImGui::GetWindowDrawList();
         const float          x     = pos.x + S(kPad);
@@ -2069,29 +2244,21 @@ namespace {
             y += Tiles(dl, ImVec2(x, y), inner, 2, tiles, 24.0f, 32.0f, V(16, 12));
         }
 
-        if (linked) {
-            y += S(16.0f);
-            const double latency = CurrentLatency();
-            char         text[64];
-            std::snprintf(text, sizeof(text), f.latencyMeasured ? t.latencyValue : t.latencyDefault,
-                          static_cast<int>(std::lround(latency)));
-            dl->AddCircleFilled(ImVec2(x + S(4.0f), y + S(10.0f)), S(4.0f),
-                                Col(f.latencyMeasured ? theme::kPositive : theme::kTextMuted));
-            PutLine(dl, x + S(16.0f), y, text, 14.0f, 20.0f, theme::kText, Weight::Semibold);
-            y += S(20.0f);
-            y += WrapText(dl, ImVec2(x + S(16.0f), y), inner - S(16.0f),
-                          f.latencyMeasured ? t.latencyHint : t.latencyDefaultHint, 12.0f, 16.0f, theme::kTextMuted);
-        }
-        y += S(kPad);
+        if (linked) y += LatencyLine(dl, f, x, y + S(16.0f), inner) + S(16.0f);
+        y += S(16.0f);
+        char link[64];
+        std::snprintf(link, sizeof(link), t.latencySourceLink, LatencySourceName(s.latencySource));
+        if (Button("##latencysource", ImVec2(x, y), link, Look::Secondary, Icon::ChevronRight)) g_page = Page::Combat;
+        y += S(32.0f + kPad);
         return y - pos.y;
     }
 
-    float ArenaPage(const Settings& s, ImVec2 origin, bool linked) {
+    float ArenaPage(Settings& s, ImVec2 origin, bool linked) {
         const float  total    = S(kPageWidth) - S(kGap);
         const float  testW    = std::round(total * 1.35f / 2.35f);
         const float  statsW   = total - testW;
         const ImVec2 statsPos = origin + ImVec2(testW + S(kGap), 0.0f);
-        const float  h        = std::max(TestCard(s, origin, testW), StatsCard(statsPos, statsW, linked));
+        const float  h        = std::max(TestCard(s, origin, testW), StatsCard(s, statsPos, statsW, linked));
         Card(origin, origin + ImVec2(testW, h));
         Card(statsPos, statsPos + ImVec2(statsW, h));
         return h;
@@ -2532,7 +2699,7 @@ namespace {
                 g_layers = &layers;
                 switch (g_page) {
                 case Page::Clicker:  height = ClickerPage(s, origin, linked); break;
-                case Page::Spikes:   height = SpikesPage(s, origin, linked); break;
+                case Page::Combat:   height = CombatPage(s, origin, linked); break;
                 case Page::Arena:    height = ArenaPage(s, origin, linked); break;
                 case Page::Settings: height = SettingsPage(origin); break;
                 }

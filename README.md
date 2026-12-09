@@ -33,6 +33,10 @@ Each mouse button has its own CPS range, with one decimal (20.5 works). Every cl
 
 No Hit Delay is always on: in 1.8 a missed click blocks the next one for half a second, and the clicker cancels that wait.
 
+Sprint reset (in the Combat tab, needs the game link) presses a key for you after each hit that lands: W-tap lets go of forward, S-tap steps back, Block-hit blocks with your sword. You set the delay after the hit, the duration (Auto gives the key back as soon as the player is far enough, so you keep your reach) and how often it happens. It works best with a sprint key held or toggle sprint.
+
+Jump reset (also in Combat) jumps the tick you get hit, while you sprint at the player you aim at. The sprint jump pushes you forward and cancels part of the knockback, so you stay close and can hit back first. A chance setting lets you skip some.
+
 To type an exact value, click the number next to a slider.
 
 ## Spikes
@@ -46,10 +50,10 @@ A burst can start:
 - when the player you hit can take damage again, at 20 CPS or more (Hit reset)
 - right after you get hit (Counter)
 
-Hit reset uses your latency, measured on your first hits. Fine-tune sets the height, length, ramp, frequency and pause of the bursts.
+Hit reset uses your latency: your ping from the tab list at first, then the one measured on your hits. In Combat, under Timing, you can pick Ping or Hits instead. Fine-tune sets the height, length, ramp, frequency and pause of the bursts.
 
 <p align="center">
-  <img src="assets/screenshots/spikes-en.png" alt="Spikes page: a 5 second simulated fight, bursts in orange, hits in green" width="560">
+  <img src="assets/screenshots/spikes-en.png" alt="Combat page: a 5 second simulated fight, bursts in orange, hits in green" width="560">
 </p>
 
 ## Items and menus

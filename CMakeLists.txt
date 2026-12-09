@@ -50,6 +50,7 @@ set(APP_SOURCES
     src/core/Rhythm.cpp
     src/core/Simulation.cpp
     src/core/FightTracker.cpp
+    src/core/SprintReset.cpp
     src/core/ProfileCode.cpp
     src/config/Config.cpp
     src/config/Ini.cpp

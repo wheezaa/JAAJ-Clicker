@@ -33,6 +33,10 @@ Chaque bouton de la souris a sa plage de CPS, avec une décimale (20,5 marche). 
 
 Le No Hit Delay est toujours actif : en 1.8, un clic raté bloque le suivant pendant une demi-seconde, et le clicker annule cette attente.
 
+Le Reset de sprint (dans l'onglet Combat, nécessite la connexion au jeu) appuie sur une touche pour toi après chaque coup qui touche : le W-tap relâche avancer, le S-tap recule, le Block-hit bloque avec ton épée. Tu règles le délai après le coup, la durée (Auto te rend la touche dès que le joueur est assez loin, pour garder ta portée) et la fréquence. Ça marche le mieux avec une touche de sprint maintenue ou le toggle sprint.
+
+Le Jump reset (aussi dans Combat) saute au tick où tu prends un coup, quand tu sprintes vers le joueur que tu vises. Le saut en sprint te pousse vers l'avant et annule une partie du knockback : tu restes près de lui et tu peux retaper en premier. Une probabilité permet d'en sauter certains.
+
 Pour taper une valeur exacte, clique sur le nombre à côté d'un slider.
 
 ## Les Spikes
@@ -46,10 +50,10 @@ Une rafale peut partir :
 - quand le joueur que tu as touché peut reprendre des dégâts, à 20 CPS ou plus (Hit reset)
 - juste après avoir pris un coup (Riposte)
 
-Le Hit reset se sert de ta latence, mesurée sur tes premiers coups. Réglages fins règle la hauteur, la durée, la montée, la fréquence et la pause des rafales.
+Le Hit reset se sert de ta latence : ton ping de la liste Tab au début, puis celle mesurée sur tes coups. Dans Combat, sous Timing, tu peux choisir Ping ou Coups à la place. Réglages fins règle la hauteur, la durée, la montée, la fréquence et la pause des rafales.
 
 <p align="center">
-  <img src="assets/screenshots/spikes-fr.png" alt="La page Spikes : un combat simulé de 5 secondes, rafales en orange, coups en vert" width="560">
+  <img src="assets/screenshots/spikes-fr.png" alt="La page Combat : un combat simulé de 5 secondes, rafales en orange, coups en vert" width="560">
 </p>
 
 ## Objets et menus

@@ -17,7 +17,8 @@ GameView ObserveGame(const platform::GameWindow& minecraft) {
                                live->targetHurts,
                                live->targetHurtAtMs,
                                live->selfHurts,
-                               live->selfHurtAtMs};
+                               live->selfHurtAtMs,
+                               live->pingMs};
         return view;
     }
 

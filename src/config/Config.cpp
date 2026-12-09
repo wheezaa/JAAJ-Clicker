@@ -84,6 +84,21 @@ namespace {
         return clean;
     }
 
+    void ReadResets(const Ini& ini, const std::string& section, const std::string& prefix, const Settings& d,
+                    Settings& s) {
+        using namespace limits;
+        s.sprintReset = ReadBool(ini, section, prefix + "SprintReset", d.sprintReset);
+        s.tapMode     = static_cast<TapMode>(ReadInt(ini, section, prefix + "TapMode", static_cast<int>(d.tapMode), 0,
+                                                     static_cast<int>(TapMode::BlockHit)));
+        s.tapDelay    = ReadFloat(ini, section, prefix + "TapDelay", d.tapDelay, kMinTapDelay, kMaxTapDelay);
+        s.tapDuration =
+            ReadFloat(ini, section, prefix + "TapDuration", d.tapDuration, kMinTapDuration, kMaxTapDuration);
+        s.tapChance  = ReadFloat(ini, section, prefix + "TapChance", d.tapChance, kMinTapChance, kMaxTapChance);
+        s.tapRange   = ReadFloat(ini, section, prefix + "TapRange", d.tapRange, kMinTapRange, kMaxTapRange);
+        s.jumpReset  = ReadBool(ini, section, prefix + "JumpReset", d.jumpReset);
+        s.jumpChance = ReadFloat(ini, section, prefix + "JumpChance", d.jumpChance, kMinTapChance, kMaxTapChance);
+    }
+
     Settings ReadClicks(const Ini& ini, const Place& at, const Settings& d) {
         using namespace limits;
         const std::string& leftSection    = at.left;
@@ -127,7 +142,11 @@ namespace {
         s.inventoryMinCps = ReadFloat(ini, leftSection, lp + "InventoryMinCps", d.inventoryMinCps, kMinCps, kMaxCps);
         s.inventoryMaxCps = ReadFloat(ini, leftSection, lp + "InventoryMaxCps", d.inventoryMaxCps, kMinCps, kMaxCps);
         s.allowBreakingBlocks = ReadBool(ini, leftSection, lp + "AllowBreakingBlocks", d.allowBreakingBlocks);
-        s.leftItemMask        = ReadMask(ini, leftSection, lp + "ItemMask", d.leftItemMask, leftMaskLimit);
+        ReadResets(ini, leftSection, lp, d, s);
+        s.latencySource = static_cast<LatencySource>(ReadInt(ini, leftSection, lp + "LatencySource",
+                                                             static_cast<int>(d.latencySource), 0,
+                                                             static_cast<int>(LatencySource::Hits)));
+        s.leftItemMask  = ReadMask(ini, leftSection, lp + "ItemMask", d.leftItemMask, leftMaskLimit);
 
         s.rightEnabled  = ReadBool(ini, rightSection, rp + "Enabled", d.rightEnabled);
         s.rightMinCps   = ReadFloat(ini, rightSection, rp + "MinCps", d.rightMinCps, kMinCps, kMaxCps);
@@ -183,6 +202,15 @@ namespace {
         WriteFloat(ini, leftSection, lp + "InventoryMinCps", s.inventoryMinCps);
         WriteFloat(ini, leftSection, lp + "InventoryMaxCps", s.inventoryMaxCps);
         WriteInt(ini, leftSection, lp + "AllowBreakingBlocks", s.allowBreakingBlocks);
+        WriteInt(ini, leftSection, lp + "SprintReset", s.sprintReset);
+        WriteInt(ini, leftSection, lp + "TapMode", static_cast<int>(s.tapMode));
+        WriteFloat(ini, leftSection, lp + "TapDelay", s.tapDelay);
+        WriteFloat(ini, leftSection, lp + "TapDuration", s.tapDuration);
+        WriteFloat(ini, leftSection, lp + "TapChance", s.tapChance);
+        WriteFloat(ini, leftSection, lp + "TapRange", s.tapRange);
+        WriteInt(ini, leftSection, lp + "JumpReset", s.jumpReset);
+        WriteFloat(ini, leftSection, lp + "JumpChance", s.jumpChance);
+        WriteInt(ini, leftSection, lp + "LatencySource", static_cast<int>(s.latencySource));
         WriteInt(ini, leftSection, lp + "ItemMask", s.leftItemMask);
 
         WriteInt(ini, rightSection, rp + "Enabled", s.rightEnabled);

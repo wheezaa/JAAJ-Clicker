@@ -4,9 +4,11 @@
 #include <deque>
 
 #include "core/FightTracker.h"
+#include "core/GameLink.h"
 #include "core/Items.h"
 #include "core/Jitter.h"
 #include "core/Simulation.h"
+#include "core/SprintReset.h"
 #include "core/Target.h"
 #include "core/Timer.h"
 #include "platform/Platform.h"
@@ -76,7 +78,10 @@ void Clicker::PublishMeasuredCps(std::deque<double>& clicks) const {
 class Clicker::Loop {
 public:
     explicit Loop(const Clicker& clicker) : clicker_(clicker) {
-        if (clicker_.IsLeft()) tracker_.emplace();
+        if (clicker_.IsLeft()) {
+            tracker_.emplace();
+            sprintReset_.emplace();
+        }
     }
 
     void Tick();
@@ -104,6 +109,7 @@ private:
     Rhythm                        rhythm_;
     Jitter                        jitter_;
     std::optional<FightTracker>   tracker_;
+    std::optional<SprintReset>    sprintReset_;
     std::optional<FightSimulator> simulator_;
     std::deque<double>            recentClicks_;
     bool                          clicking_  = false;
@@ -130,11 +136,16 @@ Clicker::Loop::Frame Clicker::Loop::Observe() {
     if (simulator_)
         simulator_->Update(NowMs(), frame.combat);
     else if (tracker_)
-        tracker_->Observe(frame.combat, NowMs());
+        tracker_->Observe(frame.combat, NowMs(), frame.settings.latencySource);
 
     if (frame.testing || frame.game) frame.plan = clicker_.PlanClicks(frame.settings, frame.view, frame.testing);
     const RhythmParams params = frame.plan ? *frame.plan : ColumnParams(frame.settings, clicker_.IsLeft());
     rhythm_.Observe(params, frame.combat, NowMs(), latency, frame.plan.has_value(), rng_);
+    if (sprintReset_) {
+        const bool fighting = frame.plan.has_value() && !frame.testing && frame.view.live && frame.view.inGame;
+        sprintReset_->Observe(frame.settings, frame.view, fighting, rng_);
+        gamelink::ArmJumpReset(fighting && frame.settings.jumpReset ? frame.settings.jumpChance : 0.0);
+    }
     return frame;
 }
 

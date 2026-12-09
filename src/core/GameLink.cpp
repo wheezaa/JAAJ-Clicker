@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <map>
 #include <mutex>
@@ -77,11 +78,27 @@ namespace gamelink {
             g_thread.join();
         }
         if (g_channel) {
-            g_channel->noHitDelay = 0;
-            g_channel->unload     = 1;
-            g_channel             = nullptr;
+            g_channel->tap               = static_cast<uint32_t>(Tap::None);
+            g_channel->jumpResetPermille = 0;
+            g_channel->noHitDelay        = 0;
+            g_channel->unload            = 1;
+            g_channel                    = nullptr;
             injector::CloseChannel();
         }
+    }
+
+    void RequestTap(Tap tap, double fromMs, double untilMs, double rangeBlocks) {
+        if (!g_channel) return;
+        g_channel->tap        = static_cast<uint32_t>(Tap::None);
+        g_channel->tapFromUs  = static_cast<uint64_t>(fromMs * 1000.0);
+        g_channel->tapUntilUs = static_cast<uint64_t>(untilMs * 1000.0);
+        g_channel->tapRangeMm = static_cast<uint32_t>(std::lround(std::max(rangeBlocks, 0.0) * 1000.0));
+        g_channel->tap        = static_cast<uint32_t>(tap);
+    }
+
+    void ArmJumpReset(double chancePercent) {
+        if (!g_channel) return;
+        g_channel->jumpResetPermille = static_cast<uint32_t>(std::lround(std::clamp(chancePercent, 0.0, 100.0) * 10.0));
     }
 
     Status GetStatus() { return g_channel ? static_cast<Status>(g_channel->status.load()) : Status::Idle; }
@@ -103,6 +120,7 @@ namespace gamelink {
         state.targetId        = g_channel->targetId;
         state.selfHurts       = g_channel->selfHurts.load(std::memory_order_acquire);
         state.selfHurtAtMs    = static_cast<double>(g_channel->selfHurtAtUs) / 1000.0;
+        state.pingMs          = std::max(0, g_channel->pingMs.load());
         return state;
     }
 }
