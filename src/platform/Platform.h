@@ -1,6 +1,8 @@
 #pragma once
 #include <cstdint>
 #include <filesystem>
+#include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -35,4 +37,12 @@ namespace platform {
     std::filesystem::path CacheDirectory();
     void                  OpenFolder(const std::filesystem::path& folder);
     bool                  PrefersFrench();
+
+    using Progress = std::function<bool(uint64_t received)>;
+
+    std::optional<std::string> HttpGet(const std::string& url, uint64_t maxBytes, const Progress& progress);
+    const char*                UpdateAssetName();
+    bool                       InstallUpdate(const std::string& bytes);
+    bool                       RemoveUpdateLeftovers();
+    void                       Relaunch();
 }

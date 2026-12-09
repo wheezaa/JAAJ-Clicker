@@ -25,6 +25,7 @@
 #include "core/Handle.h"
 #include "core/Input.h"
 #include "core/State.h"
+#include "core/Updater.h"
 #include "platform/Platform.h"
 #include "ui/Gui.h"
 #include "ui/Logo.h"
@@ -210,6 +211,7 @@ int main(int, char**) {
     const bool inputReady = input::Start();
     if (!inputReady || platform::MissingPermissions()) Warn(strings::T().inputFailed);
     gamelink::Start();
+    updater::Start();
     Clicker leftClicker(MouseButton::Left);
     Clicker rightClicker(MouseButton::Right);
     leftClicker.Start();
@@ -250,6 +252,7 @@ int main(int, char**) {
     state::running = false;
     input::Stop();
     gamelink::Stop();
+    updater::Stop();
     leftClicker.Stop();
     rightClicker.Stop();
     if (state::autoSave) config::Save();
@@ -261,5 +264,6 @@ int main(int, char**) {
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(g_window);
     SDL_Quit();
+    if (updater::RestartRequested()) platform::Relaunch();
     return 0;
 }

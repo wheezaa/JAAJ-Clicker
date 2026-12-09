@@ -78,6 +78,9 @@ The clicker loads a small library into the game, and some antiviruses don't like
 **The dot at the top isn't green.**
 The clicker needs Minecraft 1.7.10 or 1.8.9 with 64-bit Java. Click the dot to see what's missing. On Linux, a launcher installed as a Flatpak or a Snap keeps the game in a sandbox the clicker can't reach.
 
+**How do I update?**
+When a new version is out, an "Update" button shows up at the top. Click it, then Update: the clicker downloads the new version, checks it and restarts on its own, and your settings stay. Restart Minecraft afterwards. If you're on 3.0.0 or older, download the new version here once by hand.
+
 **I want to save by hand.**
 Turn off Autosave in Settings. A Save button shows up at the top, Ctrl+S works too, and the clicker asks before closing if something isn't saved.
 

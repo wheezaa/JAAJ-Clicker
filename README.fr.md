@@ -78,6 +78,9 @@ Le clicker charge une petite bibliothèque dans le jeu, et certains antivirus n'
 **Le point en haut n'est pas vert.**
 Le clicker a besoin de Minecraft 1.7.10 ou 1.8.9 avec Java 64 bits. Clique sur le point pour voir ce qui manque. Sur Linux, un launcher installé en Flatpak ou en Snap garde le jeu dans un bac à sable que le clicker ne peut pas atteindre.
 
+**Comment je mets à jour ?**
+Quand une nouvelle version sort, un bouton « Mise à jour » apparaît en haut. Clique dessus, puis sur Mettre à jour : le clicker télécharge la nouvelle version, la vérifie et redémarre tout seul, et tes réglages restent. Relance Minecraft ensuite. Si tu es en 3.0.0 ou avant, télécharge la nouvelle version ici une fois à la main.
+
 **Je veux enregistrer à la main.**
 Coupe la Sauvegarde auto dans Paramètres. Un bouton Enregistrer apparaît en haut, Ctrl+S marche aussi, et le clicker te demande avant de fermer si quelque chose n'est pas enregistré.
 

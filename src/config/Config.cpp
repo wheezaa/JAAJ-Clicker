@@ -232,11 +232,12 @@ namespace config {
         const Ini      ini(platform::ConfigPath());
         const Settings d;
 
-        state::leftKey    = ReadInt(ini, "Left", "Key", 0, 0, 0xFE);
-        state::rightKey   = ReadInt(ini, "Right", "Key", 0, 0, 0xFE);
-        state::profileKey = ReadInt(ini, "Profiles", "Key", 0, 0, 0xFE);
-        state::language   = ReadLanguage(ini);
-        state::autoSave   = ReadBool(ini, "Interface", "AutoSave", true);
+        state::leftKey      = ReadInt(ini, "Left", "Key", 0, 0, 0xFE);
+        state::rightKey     = ReadInt(ini, "Right", "Key", 0, 0, 0xFE);
+        state::profileKey   = ReadInt(ini, "Profiles", "Key", 0, 0, 0xFE);
+        state::language     = ReadLanguage(ini);
+        state::autoSave     = ReadBool(ini, "Interface", "AutoSave", true);
+        state::checkUpdates = ReadBool(ini, "Interface", "CheckUpdates", true);
 
         state::SetSettings(ReadClicks(ini, kBasePlace, d));
 
@@ -264,6 +265,7 @@ namespace config {
         WriteInt(ini, "Right", "Key", state::rightKey);
         WriteText(ini, "Interface", "Language", state::language == Language::French ? "fr" : "en");
         WriteInt(ini, "Interface", "AutoSave", state::autoSave ? 1 : 0);
+        WriteInt(ini, "Interface", "CheckUpdates", state::checkUpdates ? 1 : 0);
         WriteClicks(ini, kBasePlace, s);
 
         SaveProfiles(ini);

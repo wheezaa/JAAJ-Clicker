@@ -8,13 +8,20 @@
 #import <ApplicationServices/ApplicationServices.h>
 #import <Carbon/Carbon.h>
 #include <IOKit/hidsystem/IOLLEvent.h>
+#include <crt_externs.h>
 #include <libproc.h>
 #include <pthread.h>
+#include <spawn.h>
 #include <sys/proc_info.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
+#include <algorithm>
+#include <array>
 #include <atomic>
+#include <cerrno>
 #include <cstring>
+#include <fstream>
 #include <mutex>
 #include <stop_token>
 #include <string_view>
@@ -444,6 +451,44 @@ namespace {
             return std::filesystem::path(paths.firstObject.fileSystemRepresentation) / "JAAJ Clicker";
         }
     }
+
+    std::string g_relaunchPath;
+
+    std::filesystem::path WithSuffix(const std::filesystem::path& path, const char* suffix) {
+        std::filesystem::path result = path;
+        result += suffix;
+        return result;
+    }
+
+    bool Unzip(const std::filesystem::path& archive, const std::filesystem::path& folder) {
+        std::string          program = "/usr/bin/ditto";
+        std::string          extract = "-x";
+        std::string          keep    = "-k";
+        std::string          source  = archive.string();
+        std::string          target  = folder.string();
+        std::array<char*, 6> argv{program.data(), extract.data(), keep.data(), source.data(), target.data(), nullptr};
+        pid_t                child = 0;
+        if (posix_spawn(&child, program.c_str(), nullptr, nullptr, argv.data(), *_NSGetEnviron()) != 0) return false;
+        int status = 0;
+        while (waitpid(child, &status, 0) < 0)
+            if (errno != EINTR) return false;
+        return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+    }
+
+    bool SwapBundle(const std::filesystem::path& bundle, const std::filesystem::path& fresh) {
+        const std::filesystem::path old = WithSuffix(bundle, ".old");
+        std::error_code             error;
+        std::filesystem::remove_all(old, error);
+        std::filesystem::rename(bundle, old, error);
+        if (error) return false;
+        std::filesystem::rename(fresh, bundle, error);
+        if (error) {
+            std::filesystem::rename(old, bundle, error);
+            return false;
+        }
+        std::filesystem::remove_all(old, error);
+        return true;
+    }
 }
 
 namespace platform {
@@ -598,5 +643,83 @@ namespace platform {
             NSArray<NSString*>* languages = [NSLocale preferredLanguages];
             return languages.count > 0 && [languages.firstObject hasPrefix:@"fr"];
         }
+    }
+
+    std::optional<std::string> HttpGet(const std::string& url, uint64_t maxBytes, const Progress& progress) {
+        @autoreleasepool {
+            NSString* text   = [NSString stringWithUTF8String:url.c_str()];
+            NSURL*    target = text ? [NSURL URLWithString:text] : nil;
+            if (!target || ![target.scheme isEqualToString:@"https"]) return std::nullopt;
+            NSMutableURLRequest* request = [NSMutableURLRequest requestWithURL:target
+                                                                   cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                                               timeoutInterval:30];
+            [request setValue:@"JAAJ-Clicker" forHTTPHeaderField:@"User-Agent"];
+
+            __block NSData*       body   = nil;
+            __block NSInteger     status = 0;
+            dispatch_semaphore_t  done   = dispatch_semaphore_create(0);
+            NSURLSessionDataTask* task   = [[NSURLSession sharedSession]
+                dataTaskWithRequest:request
+                  completionHandler:^(NSData* data, NSURLResponse* response, NSError* error) {
+                    if (!error && [response isKindOfClass:[NSHTTPURLResponse class]]) {
+                        status = ((NSHTTPURLResponse*)response).statusCode;
+                        body   = data;
+                    }
+                    dispatch_semaphore_signal(done);
+                  }];
+            [task resume];
+            while (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC)) != 0) {
+                const auto received = static_cast<uint64_t>(std::max<int64_t>(task.countOfBytesReceived, 0));
+                if (received > maxBytes || (progress && !progress(received))) [task cancel];
+            }
+            if (status != 200 || !body || body.length > maxBytes) return std::nullopt;
+            return std::string(static_cast<const char*>(body.bytes), body.length);
+        }
+    }
+
+    const char* UpdateAssetName() { return "JAAJ-Clicker-macOS.zip"; }
+
+    bool InstallUpdate(const std::string& bytes) {
+        @autoreleasepool {
+            const std::filesystem::path bundle = [[NSBundle mainBundle] bundlePath].UTF8String;
+            const std::string           exe    = [[NSBundle mainBundle] executablePath].UTF8String;
+            if (bundle.extension() != ".app" || exe.empty()) return false;
+
+            const std::filesystem::path staging = bundle.parent_path() / ".JAAJ Clicker update";
+            const std::filesystem::path archive = staging / "update.zip";
+            std::error_code             error;
+            std::filesystem::remove_all(staging, error);
+            std::filesystem::create_directories(staging, error);
+            {
+                std::ofstream file(archive, std::ios::binary | std::ios::trunc);
+                if (!file.write(bytes.data(), static_cast<std::streamsize>(bytes.size())) || !file.flush())
+                    return false;
+            }
+            const std::filesystem::path fresh = staging / bundle.filename();
+            const bool                  installed =
+                Unzip(archive, staging) && std::filesystem::exists(fresh, error) && SwapBundle(bundle, fresh);
+            std::filesystem::remove_all(staging, error);
+            if (installed) g_relaunchPath = exe;
+            return installed;
+        }
+    }
+
+    bool RemoveUpdateLeftovers() {
+        @autoreleasepool {
+            const std::filesystem::path bundle = [[NSBundle mainBundle] bundlePath].UTF8String;
+            std::error_code             error;
+            if (bundle.extension() == ".app") {
+                std::filesystem::remove_all(bundle.parent_path() / ".JAAJ Clicker update", error);
+                std::filesystem::remove_all(WithSuffix(bundle, ".old"), error);
+            }
+            return true;
+        }
+    }
+
+    void Relaunch() {
+        if (g_relaunchPath.empty()) return;
+        std::string          program = g_relaunchPath;
+        std::array<char*, 2> argv{program.data(), nullptr};
+        execv(program.c_str(), argv.data());
     }
 }

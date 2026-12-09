@@ -119,4 +119,5 @@ namespace state {
     extern std::atomic<bool>       fightStatsReset;
     extern std::atomic<Language>   language;
     extern std::atomic<bool>       autoSave;
+    extern std::atomic<bool>       checkUpdates;
 }

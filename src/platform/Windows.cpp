@@ -5,11 +5,14 @@
 
 #include <windows.h>
 #include <shellapi.h>
+#include <winhttp.h>
 
 #include <algorithm>
 #include <atomic>
 #include <cwchar>
+#include <fstream>
 #include <iterator>
+#include <memory>
 #include <stop_token>
 #include <thread>
 #include <unordered_map>
@@ -211,16 +214,63 @@ namespace {
         return buffer;
     }
 
-    std::filesystem::path ExeDirectory() {
+    std::filesystem::path ExePath() {
         std::wstring path(MAX_PATH, L'\0');
         for (;;) {
             const DWORD length = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
             if (length == 0) return {};
             if (length < path.size()) {
                 path.resize(length);
-                return std::filesystem::path(path).parent_path();
+                return path;
             }
             path.resize(path.size() * 2);
+        }
+    }
+
+    std::filesystem::path WithSuffix(const std::filesystem::path& path, const wchar_t* suffix) {
+        std::filesystem::path result = path;
+        result += suffix;
+        return result;
+    }
+
+    struct InternetCloser {
+        void operator()(HINTERNET handle) const { WinHttpCloseHandle(handle); }
+    };
+    using Internet = std::unique_ptr<void, InternetCloser>;
+
+    std::filesystem::path g_relaunchPath;
+
+    std::wstring Wide(const std::string& text) {
+        const int    length = MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
+        std::wstring wide(static_cast<size_t>(std::max(length, 0)), L'\0');
+        MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), wide.data(), length);
+        return wide;
+    }
+
+    Internet OpenRequest(const Internet& session, const std::wstring& url, Internet& connection) {
+        URL_COMPONENTS parts{};
+        parts.dwStructSize      = sizeof(parts);
+        parts.dwHostNameLength  = static_cast<DWORD>(-1);
+        parts.dwUrlPathLength   = static_cast<DWORD>(-1);
+        parts.dwExtraInfoLength = static_cast<DWORD>(-1);
+        if (!WinHttpCrackUrl(url.c_str(), 0, 0, &parts) || parts.nScheme != INTERNET_SCHEME_HTTPS) return {};
+        const std::wstring host(parts.lpszHostName, parts.dwHostNameLength);
+        const std::wstring path(parts.lpszUrlPath, parts.dwUrlPathLength + parts.dwExtraInfoLength);
+        connection.reset(WinHttpConnect(session.get(), host.c_str(), parts.nPort, 0));
+        if (!connection) return {};
+        return Internet(WinHttpOpenRequest(connection.get(), L"GET", path.c_str(), nullptr, WINHTTP_NO_REFERER,
+                                           WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE));
+    }
+
+    bool ReadBody(HINTERNET request, uint64_t maxBytes, const platform::Progress& progress, std::string& body) {
+        std::string chunk(size_t{64} << 10, '\0');
+        for (;;) {
+            DWORD read = 0;
+            if (!WinHttpReadData(request, chunk.data(), static_cast<DWORD>(chunk.size()), &read)) return false;
+            if (read == 0) return true;
+            if (body.size() + read > maxBytes) return false;
+            body.append(chunk.data(), read);
+            if (progress && !progress(body.size())) return false;
         }
     }
 }
@@ -331,7 +381,7 @@ namespace platform {
         return std::filesystem::path(appData) / L"JAAJ Clicker" / L"config.ini";
     }
 
-    std::filesystem::path LegacyConfigPath() { return ExeDirectory() / L"config.ini"; }
+    std::filesystem::path LegacyConfigPath() { return ExePath().parent_path() / L"config.ini"; }
 
     void OpenFolder(const std::filesystem::path& folder) {
         ShellExecuteW(nullptr, L"open", folder.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
@@ -344,4 +394,76 @@ namespace platform {
     }
 
     bool PrefersFrench() { return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_FRENCH; }
+
+    std::optional<std::string> HttpGet(const std::string& url, uint64_t maxBytes, const Progress& progress) {
+        const Internet session(WinHttpOpen(L"JAAJ-Clicker", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
+                                           WINHTTP_NO_PROXY_BYPASS, 0));
+        if (!session) return std::nullopt;
+        WinHttpSetTimeouts(session.get(), 15000, 15000, 30000, 30000);
+        Internet       connection;
+        const Internet request = OpenRequest(session, Wide(url), connection);
+        if (!request ||
+            !WinHttpSendRequest(request.get(), WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
+            !WinHttpReceiveResponse(request.get(), nullptr))
+            return std::nullopt;
+
+        DWORD status = 0;
+        DWORD size   = sizeof(status);
+        if (!WinHttpQueryHeaders(request.get(), WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                                 WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX) ||
+            status != HTTP_STATUS_OK)
+            return std::nullopt;
+
+        std::string body;
+        if (!ReadBody(request.get(), maxBytes, progress, body)) return std::nullopt;
+        return body;
+    }
+
+    const char* UpdateAssetName() { return "JAAJ-Clicker.exe"; }
+
+    bool InstallUpdate(const std::string& bytes) {
+        const std::filesystem::path exe   = ExePath();
+        const std::filesystem::path fresh = WithSuffix(exe, L".new");
+        const std::filesystem::path old   = WithSuffix(exe, L".old");
+        if (exe.empty()) return false;
+        {
+            std::ofstream file(fresh, std::ios::binary | std::ios::trunc);
+            if (!file.write(bytes.data(), static_cast<std::streamsize>(bytes.size())) || !file.flush()) return false;
+        }
+        std::error_code error;
+        std::filesystem::remove(old, error);
+        if (!MoveFileExW(exe.c_str(), old.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+            std::filesystem::remove(fresh, error);
+            return false;
+        }
+        if (!MoveFileExW(fresh.c_str(), exe.c_str(), 0)) {
+            MoveFileExW(old.c_str(), exe.c_str(), 0);
+            std::filesystem::remove(fresh, error);
+            return false;
+        }
+        g_relaunchPath = exe;
+        return true;
+    }
+
+    bool RemoveUpdateLeftovers() {
+        const std::filesystem::path exe = ExePath();
+        if (exe.empty()) return true;
+        std::error_code error;
+        std::filesystem::remove(WithSuffix(exe, L".new"), error);
+        std::filesystem::remove(WithSuffix(exe, L".old"), error);
+        return !std::filesystem::exists(WithSuffix(exe, L".old"), error);
+    }
+
+    void Relaunch() {
+        if (g_relaunchPath.empty()) return;
+        STARTUPINFOW        startup{};
+        PROCESS_INFORMATION process{};
+        startup.cb           = sizeof(startup);
+        std::wstring command = L"\"" + g_relaunchPath.wstring() + L"\"";
+        if (CreateProcessW(g_relaunchPath.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr,
+                           &startup, &process)) {
+            CloseHandle(process.hThread);
+            CloseHandle(process.hProcess);
+        }
+    }
 }

@@ -37,6 +37,9 @@ set(IMGUI_SOURCES
 )
 
 set(APP_SOURCES
+    src/core/Release.cpp
+    src/core/Sha256.cpp
+    src/core/Updater.cpp
     src/core/State.cpp
     src/core/Target.cpp
     src/core/Input.cpp
@@ -60,6 +63,8 @@ enable_testing()
 add_executable(JAAJTests
     tests/Tests.cpp
     src/config/Ini.cpp
+    src/core/Release.cpp
+    src/core/Sha256.cpp
     src/core/ProfileCode.cpp
     src/core/Profiles.cpp
     src/core/State.cpp
@@ -113,7 +118,8 @@ if(WIN32)
     target_compile_definitions(JAAJClicker PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
     target_compile_options(JAAJClicker PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/utf-8 /W4 /permissive- /guard:cf>)
     target_link_options(JAAJClicker PRIVATE /guard:cf /CETCOMPAT)
-    target_link_libraries(JAAJClicker PRIVATE imgui d3d11 dxgi winmm dwmapi)
+    target_link_libraries(JAAJClicker PRIVATE imgui d3d11 dxgi winmm dwmapi winhttp)
+    target_compile_definitions(JAAJClicker PRIVATE JAAJ_VERSION="${PROJECT_VERSION}")
     set_target_properties(JAAJClicker PROPERTIES OUTPUT_NAME "JAAJ Clicker")
     return()
 endif()
