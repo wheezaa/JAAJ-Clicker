@@ -1,2 +1,10 @@
 build/
+build-*/
+cmake-build-*/
+out/
+.vs/
+.cache/
+compile_commands.json
+CMakeUserPresets.json
+.DS_Store
 .claude/
