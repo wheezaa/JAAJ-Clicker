@@ -12,10 +12,4 @@ struct GameView {
     CombatView combat;
 };
 
-platform::GameWindow GetMinecraftWindow();
-
 GameView ObserveGame(const platform::GameWindow& minecraft);
-
-bool IsInGame(const platform::GameWindow& minecraft);
-
-bool IsMinecraftMenuOpen();

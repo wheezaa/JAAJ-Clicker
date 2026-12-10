@@ -144,11 +144,6 @@ namespace {
         case WM_SYSCOMMAND:
             if ((wp & 0xFFF0) == SC_KEYMENU) return 0;
             break;
-        case WM_CLOSE:
-            if (gui::ConfirmClose()) break;
-            ShowWindow(hwnd, SW_RESTORE);
-            SetForegroundWindow(hwnd);
-            return 0;
         case WM_DESTROY: PostQuitMessage(0); return 0;
         default:         break;
         }
@@ -307,11 +302,11 @@ namespace {
 
         state::running = false;
         input::Stop();
-        gamelink::Stop();
-        updater::Stop();
         leftClicker.Stop();
         rightClicker.Stop();
-        if (state::autoSave) config::Save();
+        gamelink::Stop();
+        updater::Stop();
+        config::Save();
 
         ShutdownInterface();
         UnregisterClassW(kWindowClass, inst);

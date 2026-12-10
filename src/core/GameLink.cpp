@@ -87,13 +87,13 @@ namespace gamelink {
         }
     }
 
-    void RequestTap(Tap tap, double fromMs, double untilMs, double rangeBlocks) {
+    void RequestTap(double fromMs, double untilMs, double rangeBlocks) {
         if (!g_channel) return;
         g_channel->tap        = static_cast<uint32_t>(Tap::None);
         g_channel->tapFromUs  = static_cast<uint64_t>(fromMs * 1000.0);
         g_channel->tapUntilUs = static_cast<uint64_t>(untilMs * 1000.0);
         g_channel->tapRangeMm = static_cast<uint32_t>(std::lround(std::max(rangeBlocks, 0.0) * 1000.0));
-        g_channel->tap        = static_cast<uint32_t>(tap);
+        g_channel->tap        = static_cast<uint32_t>(Tap::ReleaseForward);
     }
 
     void ArmJumpReset(double chancePercent) {

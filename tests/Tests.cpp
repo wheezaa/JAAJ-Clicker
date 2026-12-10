@@ -4,9 +4,13 @@
 #include <fstream>
 #include <optional>
 #include <string>
+#include <utility>
 
+#include "config/Clicks.h"
 #include "config/Ini.h"
+#include "core/FightTracker.h"
 #include "core/ProfileCode.h"
+#include "core/Profiles.h"
 #include "core/Release.h"
 #include "core/Rhythm.h"
 #include "core/Sha256.h"
@@ -14,6 +18,10 @@
 
 namespace {
     constexpr char kGoldenCode[] = "JAAJ1-AQZHb2xkZW5zAJYAFABGANIA9QDcBZQRkAEPACgAuAvU_h4ARgBfAIIAqgAZACgAqwoFAnfa";
+    constexpr char kGoldenCodeV2[] =
+        "JAAJ1-AghHb2xkZW4gMnMAlgAUAEYA0gD1ANwFlBGQAQ8AKAC4C9T-HgBGAF8AggCqABkANwBeAbUEWAIeAFIDgj8FAgY-Dw";
+    constexpr char kGoldenCodeV3[] =
+        "JAAJ1-AwhHb2xkZW4gM3MAlgAUAEYA0gD1ANwFlBGQAQ8AKAC4C9T-HgBGAF8AggCqAAAAAABeAbUEWAIeAFIDoj8FAnxy";
 
     int g_failures = 0;
 
@@ -35,17 +43,15 @@ namespace {
         Check(s.spikeMinDuration == 150.0f && s.spikeMaxDuration == 450.0f, "golden duration");
         Check(s.spikeRamp == 40.0f && s.spikeCooldown == 300.0f, "golden ramp and cooldown");
         Check(s.spikeMinEvery == 1.5f && s.spikeMaxEvery == 4.0f, "golden frequency");
-        Check(s.spikeSyncOffset == -30.0f && s.jitterStrength == 3.0f, "golden offset and jitter");
+        Check(s.jitterStrength == 3.0f, "golden jitter");
         Check(s.inventoryMinCps == 7.0f && s.inventoryMaxCps == 9.5f, "golden inventory range");
         Check(s.rightMinCps == 13.0f && s.rightMaxCps == 17.0f, "golden right range");
-        Check(s.rodMinCps == 2.5f && s.rodMaxCps == 4.0f, "golden rod range");
         Check(s.leftEnabled && s.leftSpikes && !s.spikeRandom && s.spikesOnPlayers, "golden flags 1");
-        Check(!s.spikeOpener && s.spikeHitSync && !s.spikeCounter && s.jitter, "golden flags 2");
+        Check(!s.spikeOpener && s.hitReset && !s.spikeCounter && s.jitter, "golden flags 2");
         Check(!s.inventory && s.allowBreakingBlocks && !s.rightEnabled, "golden flags 3");
         Check(s.spikeHeight == SpikeHeight::Target, "golden height");
         Check(s.leftItemMask == 5 && s.rightItemMask == 2, "golden item masks");
-        Check(!s.sprintReset && s.tapMode == TapMode::WTap && s.latencySource == LatencySource::Auto,
-              "golden code keeps the new defaults");
+        Check(!s.sprintReset, "golden code keeps the new defaults");
         Check(s.tapDelay == 0.0f && s.tapDuration == 0.0f && s.tapChance == 100.0f && s.tapRange == 2.8f &&
                   !s.jumpReset && s.jumpChance == 100.0f,
               "golden code keeps the tap values");
@@ -55,25 +61,22 @@ namespace {
         profiles::Profile profile;
         profile.name                                = "Round trip";
         profile.settings.leftMinCps                 = 12.5f;
-        profile.settings.rodMaxCps                  = 5.5f;
-        profile.settings.spikeHitSync               = false;
+        profile.settings.rightMaxCps                = 25.5f;
+        profile.settings.hitReset                   = true;
         profile.settings.rightItemMask              = 4;
         profile.settings.sprintReset                = true;
-        profile.settings.tapMode                    = TapMode::BlockHit;
         profile.settings.tapDelay                   = 35.0f;
         profile.settings.tapDuration                = 120.5f;
         profile.settings.tapChance                  = 60.0f;
         profile.settings.tapRange                   = 3.0f;
         profile.settings.jumpReset                  = true;
         profile.settings.jumpChance                 = 85.0f;
-        profile.settings.latencySource              = LatencySource::Ping;
         const std::optional<profiles::Profile> back = profilecode::Decode(profilecode::Encode(profile));
         Check(back && back->name == profile.name, "round trip name");
-        Check(back && back->settings.leftMinCps == 12.5f && back->settings.rodMaxCps == 5.5f, "round trip values");
-        Check(back && !back->settings.spikeHitSync && back->settings.rightItemMask == 4, "round trip flags");
-        Check(back && back->settings.sprintReset && back->settings.tapMode == TapMode::BlockHit &&
-                  back->settings.latencySource == LatencySource::Ping,
-              "round trip sprint reset and latency source");
+        Check(back && back->settings.leftMinCps == 12.5f && back->settings.rightMaxCps == 25.5f, "round trip values");
+        Check(back && back->settings.hitReset && !back->settings.leftSpikes && back->settings.rightItemMask == 4,
+              "round trip flags");
+        Check(back && back->settings.sprintReset, "round trip sprint reset");
         Check(back && back->settings.tapDelay == 35.0f && back->settings.tapDuration == 120.5f &&
                   back->settings.tapChance == 60.0f && back->settings.tapRange == 3.0f,
               "round trip tap values");
@@ -89,23 +92,141 @@ namespace {
         Check(!profilecode::Decode("JAAJ1-not*base64"), "invalid characters refused");
     }
 
-    double HitsPerSecond(const RhythmParams& params) {
-        constexpr double kDurationMs = 20000.0;
-        return static_cast<double>(SimulateFight(params, 100.0, kDurationMs, 7919).hits.size()) * 1000.0 / kDurationMs;
+    Settings EveryValueChanged() {
+        Settings s;
+        s.leftEnabled         = false;
+        s.leftMinCps          = 11.5f;
+        s.leftMaxCps          = 15.0f;
+        s.leftSpikes          = true;
+        s.spikeHeight         = SpikeHeight::Target;
+        s.spikeMinBoost       = 2.0f;
+        s.spikeMaxBoost       = 7.0f;
+        s.spikeMinTarget      = 21.0f;
+        s.spikeMaxTarget      = 24.5f;
+        s.spikeMinDuration    = 150.0f;
+        s.spikeMaxDuration    = 450.0f;
+        s.spikeRamp           = 40.0f;
+        s.spikeMinEvery       = 1.5f;
+        s.spikeMaxEvery       = 4.0f;
+        s.spikeCooldown       = 300.0f;
+        s.spikeRandom         = false;
+        s.spikesOnPlayers     = false;
+        s.spikeOpener         = false;
+        s.hitReset            = true;
+        s.spikeCounter        = false;
+        s.jitter              = true;
+        s.jitterStrength      = 3.0f;
+        s.inventory           = true;
+        s.inventoryMinCps     = 7.0f;
+        s.inventoryMaxCps     = 9.5f;
+        s.allowBreakingBlocks = true;
+        s.sprintReset         = true;
+        s.tapDelay            = 35.0f;
+        s.tapDuration         = 120.5f;
+        s.tapChance           = 60.0f;
+        s.tapRange            = 3.0f;
+        s.jumpReset           = true;
+        s.jumpChance          = 85.0f;
+        s.leftItemMask        = 5;
+        s.rightEnabled        = true;
+        s.rightMinCps         = 13.0f;
+        s.rightMaxCps         = 17.0f;
+        s.rightItemMask       = 2;
+        return s;
+    }
+
+    void SettingsSurviveTheConfig() {
+        const Settings      changed = EveryValueChanged();
+        const config::Place base{"Left", "Right", "", ""};
+        const config::Place profile{"Profile1", "Profile1", "Left", "Right"};
+        config::Ini         ini(std::filesystem::temp_directory_path() / "JAAJTests-none.ini");
+        config::WriteClicks(ini, base, changed);
+        config::WriteClicks(ini, profile, Settings{});
+        Check(config::ReadClicks(ini, base, Settings{}) == changed, "every setting is read back from the config");
+        Check(config::ReadClicks(ini, profile, changed) == Settings{}, "profile settings are read back");
+    }
+
+    void GoldenCodeV2StillDecodes() {
+        const std::optional<profiles::Profile> profile  = profilecode::Decode(kGoldenCodeV2);
+        Settings                               expected = EveryValueChanged();
+        expected.hitReset                               = false;
+        Check(profile && profile->name == "Golden 2", "golden v2 name");
+        Check(profile && profile->settings == expected, "golden v2 settings");
+    }
+
+    void GoldenCodeV3StillDecodes() {
+        const std::optional<profiles::Profile> profile = profilecode::Decode(kGoldenCodeV3);
+        Check(profile && profile->name == "Golden 3", "golden v3 name");
+        Check(profile && profile->settings == EveryValueChanged(), "golden v3 settings");
+    }
+
+    void OldHitSyncKeyFollowsSpikes() {
+        config::Ini         ini(std::filesystem::temp_directory_path() / "JAAJTests-none.ini");
+        const config::Place base{"Left", "Right", "", ""};
+        ini.Set("Left", "Spikes", "1");
+        ini.Set("Left", "SpikeHitSync", "1");
+        Check(config::ReadClicks(ini, base, Settings{}).hitReset, "old hit sync with spikes turns hit reset on");
+        ini.Set("Left", "Spikes", "0");
+        Check(!config::ReadClicks(ini, base, Settings{}).hitReset, "old hit sync without spikes stays off");
+    }
+
+    void RemovingAnotherProfileKeepsLiveSettings() {
+        profiles::Replace({{"A", Settings{}}, {"B", Settings{}}}, 1);
+        Settings live   = state::GetSettings();
+        live.leftMinCps = 12.5f;
+        state::SetSettings(live);
+        profiles::Remove(0);
+        Check(profiles::ActiveIndex() == 0 && state::GetSettings().leftMinCps == 12.5f,
+              "removing another profile keeps the live settings");
+
+        Settings other;
+        other.leftMinCps = 7.0f;
+        profiles::Replace({{"A", other}, {"B", Settings{}}}, 1);
+        profiles::Remove(1);
+        Check(profiles::ActiveIndex() == 0 && state::GetSettings().leftMinCps == 7.0f,
+              "removing the active profile applies the next one");
+        profiles::Replace({}, profiles::kNone);
+    }
+
+    void LatencyPrefersMeasuredHits() {
+        FightTracker tracker;
+        CombatView   combat;
+        combat.onPlayer = true;
+        combat.targetId = 7;
+
+        const auto latency = [&](double nowMs) {
+            tracker.Observe(combat, nowMs);
+            const FightStats stats = state::GetFightStats();
+            return std::pair{stats.latencyMs, stats.latencyOrigin};
+        };
+        Check(latency(0.0) == std::pair{100.0, LatencyOrigin::Default}, "unknown ping uses the default");
+        combat.pingMs = 80.0;
+        Check(latency(1.0) == std::pair{80.0, LatencyOrigin::Ping}, "the ping comes before measured hits");
+
+        for (int i = 0; i < 3; ++i) {
+            const double clickAt = 1000.0 * (i + 1);
+            tracker.OnClick(combat, clickAt);
+            ++combat.targetHurts;
+            combat.targetHurtAtMs = clickAt + 40.0;
+            tracker.Observe(combat, clickAt + 50.0);
+        }
+        Check(latency(4000.0) == std::pair{40.0, LatencyOrigin::Hits}, "three measured hits replace the ping");
+    }
+
+    double HitsPerSecond(const RhythmParams& params, double latencyMs = 100.0, double knownLatencyMs = 100.0) {
+        constexpr double     kDurationMs = 20000.0;
+        const SimulatedFight fight       = SimulateFight(params, latencyMs, knownLatencyMs, kDurationMs, 7919);
+        return static_cast<double>(fight.hits.size()) * 1000.0 / kDurationMs;
     }
 
     void HitResetLandsEveryReset() {
         const RhythmParams plain  = RangeParams(10.0f, 14.0f);
         RhythmParams       synced = plain;
-        synced.spikes.enabled     = true;
-        synced.spikes.minCps      = 17.0;
-        synced.spikes.maxCps      = 20.0;
-        synced.spikes.random      = false;
-        synced.spikes.opener      = false;
-        synced.spikes.counter     = false;
-        synced.spikes.hitSync     = true;
-        Check(HitsPerSecond(synced) >= 1.99, "hit reset reaches 2 hits per second");
-        Check(HitsPerSecond(plain) < 1.99, "without spikes the simulator misses some resets");
+        synced.hitReset           = true;
+        Check(HitsPerSecond(synced) >= 1.99, "hit reset reaches 2 hits per second without spikes");
+        Check(HitsPerSecond(plain) < 1.99, "without hit reset the simulator misses some resets");
+        Check(HitsPerSecond(synced, 160.0, 100.0) >= 1.99, "hit reset survives a latency guessed 60 ms too low");
+        Check(HitsPerSecond(synced, 40.0, 160.0) >= 1.99, "hit reset survives a latency guessed 120 ms too high");
     }
     void OldConfigMovesOnce() {
         const std::filesystem::path root = std::filesystem::temp_directory_path() / "JAAJTests-migration";
@@ -194,6 +315,12 @@ int main() {
         GoldenCodeStillDecodes();
         CodeRoundTrips();
         BrokenCodesAreRefused();
+        GoldenCodeV2StillDecodes();
+        GoldenCodeV3StillDecodes();
+        OldHitSyncKeyFollowsSpikes();
+        SettingsSurviveTheConfig();
+        RemovingAnotherProfileKeepsLiveSettings();
+        LatencyPrefersMeasuredHits();
         HitResetLandsEveryReset();
         OldConfigMovesOnce();
         VersionsCompare();

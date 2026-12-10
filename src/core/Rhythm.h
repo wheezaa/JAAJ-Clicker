@@ -19,14 +19,13 @@ struct SpikeConfig {
     bool   random          = true;
     bool   randomOnPlayers = true;
     bool   opener          = true;
-    bool   hitSync         = true;
     bool   counter         = true;
-    double syncOffsetMs    = 0.0;
 };
 
 struct RhythmParams {
-    double      minCps = 10.0;
-    double      maxCps = 14.0;
+    double      minCps   = 10.0;
+    double      maxCps   = 14.0;
+    bool        hitReset = false;
     SpikeConfig spikes;
 };
 
@@ -66,7 +65,7 @@ private:
     void         ExpireWindows(double nowMs);
     bool         TryStart(const SpikeConfig& c, double nowMs, std::mt19937& rng);
     void         PickRandomDue(const SpikeConfig& c, std::mt19937& rng);
-    void         ScheduleSync(const SpikeConfig& c, double hurtAtMs, double nowMs, double latencyMs);
+    void         ScheduleSync(double hurtAtMs, double nowMs, double latencyMs);
     void         Clear();
 
     std::optional<Burst> burst_;
@@ -78,10 +77,7 @@ private:
     double               randomDueMs_    = -1.0;
     bool                 onPlayer_       = false;
     double               leftPlayerAtMs_ = -1e9;
-    bool                 synced_         = false;
-    int                  targetId_       = -1;
-    uint32_t             targetHurts_    = 0;
-    uint32_t             selfHurts_      = 0;
-    double               lastClickMs_    = -1e9;
-    double               burstTopCps_    = 0.0;
+    HurtWatch            hurts_;
+    double               lastClickMs_ = -1e9;
+    double               burstTopCps_ = 0.0;
 };

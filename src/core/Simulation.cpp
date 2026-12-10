@@ -56,7 +56,8 @@ bool FightSimulator::OnClick(double nowMs) {
     return true;
 }
 
-SimulatedFight SimulateFight(const RhythmParams& p, double latencyMs, double durationMs, uint32_t seed) {
+SimulatedFight SimulateFight(const RhythmParams& p, double latencyMs, double knownLatencyMs, double durationMs,
+                             uint32_t seed) {
     SimulatedFight result;
     std::mt19937   rng{seed};
     Rhythm         rhythm;
@@ -67,7 +68,7 @@ SimulatedFight SimulateFight(const RhythmParams& p, double latencyMs, double dur
 
     for (double t = 0.0; t <= durationMs; t += kSimulationStepMs) {
         target.Update(t, combat);
-        rhythm.Observe(p, combat, t, latencyMs, true, rng);
+        rhythm.Observe(p, combat, t, knownLatencyMs, true, rng);
         if (next < 0.0) {
             const Beat first = rhythm.Next(p, t, rng);
             next             = t + first.intervalMs;

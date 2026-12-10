@@ -36,4 +36,5 @@ struct SimulatedFight {
     std::vector<double>    hits;
 };
 
-SimulatedFight SimulateFight(const RhythmParams& p, double latencyMs, double durationMs, uint32_t seed);
+SimulatedFight SimulateFight(const RhythmParams& p, double latencyMs, double knownLatencyMs, double durationMs,
+                             uint32_t seed);

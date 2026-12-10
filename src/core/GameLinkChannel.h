@@ -6,7 +6,7 @@
 
 namespace gamelink {
     enum class Status : uint32_t { Idle, Waiting, Active, Unsupported, InjectFailed };
-    enum class Tap : uint32_t { None, ReleaseForward, StepBack, Block };
+    enum class Tap : uint32_t { None, ReleaseForward };
 
     inline constexpr size_t kRetiredNoticeSize = 128;
 

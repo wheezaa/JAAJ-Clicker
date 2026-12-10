@@ -7,54 +7,47 @@
 #include <vector>
 
 enum class SpikeHeight : int { AboveMax, Target };
-enum class LatencySource : int { Auto, Ping, Hits };
 enum class LatencyOrigin : int { Default, Ping, Hits };
-enum class TapMode : int { WTap, STap, BlockHit };
 
 struct Settings {
-    bool          leftEnabled         = true;
-    float         leftMinCps          = 10.0f;
-    float         leftMaxCps          = 14.0f;
-    bool          leftSpikes          = false;
-    SpikeHeight   spikeHeight         = SpikeHeight::AboveMax;
-    float         spikeMinBoost       = 3.0f;
-    float         spikeMaxBoost       = 6.0f;
-    float         spikeMinTarget      = 16.0f;
-    float         spikeMaxTarget      = 19.0f;
-    float         spikeMinDuration    = 200.0f;
-    float         spikeMaxDuration    = 400.0f;
-    float         spikeRamp           = 0.0f;
-    float         spikeMinEvery       = 1.0f;
-    float         spikeMaxEvery       = 3.0f;
-    float         spikeCooldown       = 400.0f;
-    bool          spikeRandom         = true;
-    bool          spikesOnPlayers     = true;
-    bool          spikeOpener         = true;
-    bool          spikeHitSync        = true;
-    bool          spikeCounter        = true;
-    float         spikeSyncOffset     = 0.0f;
-    bool          jitter              = false;
-    float         jitterStrength      = 2.0f;
-    bool          inventory           = false;
-    float         inventoryMinCps     = 8.0f;
-    float         inventoryMaxCps     = 10.0f;
-    bool          allowBreakingBlocks = false;
-    LatencySource latencySource       = LatencySource::Auto;
-    bool          sprintReset         = false;
-    TapMode       tapMode             = TapMode::WTap;
-    float         tapDelay            = 0.0f;
-    float         tapDuration         = 0.0f;
-    float         tapChance           = 100.0f;
-    float         tapRange            = 2.8f;
-    bool          jumpReset           = false;
-    float         jumpChance          = 100.0f;
-    uint8_t       leftItemMask        = 0;
+    bool        leftEnabled         = true;
+    float       leftMinCps          = 10.0f;
+    float       leftMaxCps          = 14.0f;
+    bool        hitReset            = false;
+    bool        leftSpikes          = false;
+    SpikeHeight spikeHeight         = SpikeHeight::AboveMax;
+    float       spikeMinBoost       = 3.0f;
+    float       spikeMaxBoost       = 6.0f;
+    float       spikeMinTarget      = 16.0f;
+    float       spikeMaxTarget      = 19.0f;
+    float       spikeMinDuration    = 200.0f;
+    float       spikeMaxDuration    = 400.0f;
+    float       spikeRamp           = 0.0f;
+    float       spikeMinEvery       = 1.0f;
+    float       spikeMaxEvery       = 3.0f;
+    float       spikeCooldown       = 400.0f;
+    bool        spikeRandom         = true;
+    bool        spikesOnPlayers     = true;
+    bool        spikeOpener         = true;
+    bool        spikeCounter        = true;
+    bool        jitter              = false;
+    float       jitterStrength      = 2.0f;
+    bool        inventory           = false;
+    float       inventoryMinCps     = 8.0f;
+    float       inventoryMaxCps     = 10.0f;
+    bool        allowBreakingBlocks = false;
+    bool        sprintReset         = false;
+    float       tapDelay            = 0.0f;
+    float       tapDuration         = 0.0f;
+    float       tapChance           = 100.0f;
+    float       tapRange            = 2.8f;
+    bool        jumpReset           = false;
+    float       jumpChance          = 100.0f;
+    uint8_t     leftItemMask        = 0;
 
     bool    rightEnabled  = false;
     float   rightMinCps   = 14.0f;
     float   rightMaxCps   = 18.0f;
-    float   rodMinCps     = 3.0f;
-    float   rodMaxCps     = 4.0f;
     uint8_t rightItemMask = 0;
 
     bool operator==(const Settings&) const = default;
@@ -75,8 +68,6 @@ namespace limits {
     constexpr float kMaxEvery       = 10.0f;
     constexpr float kMinCooldown    = 0.0f;
     constexpr float kMaxCooldown    = 3000.0f;
-    constexpr float kMinSyncOffset  = -100.0f;
-    constexpr float kMaxSyncOffset  = 100.0f;
     constexpr float kMinTapDelay    = 0.0f;
     constexpr float kMaxTapDelay    = 150.0f;
     constexpr float kMinTapDuration = 0.0f;
@@ -138,6 +129,5 @@ namespace state {
     extern std::atomic<float>      rightMeasuredCps;
     extern std::atomic<bool>       fightStatsReset;
     extern std::atomic<Language>   language;
-    extern std::atomic<bool>       autoSave;
     extern std::atomic<bool>       checkUpdates;
 }

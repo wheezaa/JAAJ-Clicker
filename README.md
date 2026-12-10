@@ -8,7 +8,7 @@
 
 # JAAJ Clicker
 
-An autoclicker for Minecraft 1.7.10 and 1.8.9 PvP, on Windows, Linux and macOS. You hold the mouse button, it clicks at the CPS you set. It also removes the hit delay and can fire bursts right when your target can take damage again.
+An autoclicker for Minecraft 1.7.10 and 1.8.9 PvP, on Windows, Linux and macOS. You hold the mouse button, it clicks at the CPS you set. It also removes the hit delay and clicks at 20 CPS right when your target can take damage again.
 
 One program, nothing to install, no mod, any launcher.
 
@@ -33,34 +33,39 @@ Each mouse button has its own CPS range, with one decimal (20.5 works). Every cl
 
 No Hit Delay is always on: in 1.8 a missed click blocks the next one for half a second, and the clicker cancels that wait.
 
-Sprint reset (in the Combat tab, needs the game link) presses a key for you after each hit that lands: W-tap lets go of forward, S-tap steps back, Block-hit blocks with your sword. You set the delay after the hit, the duration (Auto gives the key back as soon as the player is far enough, so you keep your reach) and how often it happens. It works best with a sprint key held or toggle sprint.
+Sprint reset (in the Combat tab, needs the game link) W-taps for you after each hit that lands: it lets go of forward, so your next hit knocks back more. You set the delay after the hit, the duration (Auto gives the key back as soon as the player is far enough, so you keep your reach) and how often it happens. It works best with a sprint key held or toggle sprint.
 
 Jump reset (also in Combat) jumps the tick you get hit, while you sprint at the player you aim at. The sprint jump pushes you forward and cancels part of the knockback, so you stay close and can hit back first. A chance setting lets you skip some.
 
 To type an exact value, click the number next to a slider.
 
+## Hit reset
+
+In 1.8, a player you hit can't take damage again for 10 ticks, 500 ms. Hit reset (in the Combat tab, needs the game link) clicks at 20 CPS or more right when that time ends, so your next hit lands first.
+
+It aims with your latency: your ping from the tab list at first, then the one measured on your hits, after three of them. Nothing to set: the window starts a bit early, so a ping that is off by a few dozen ms changes nothing.
+
+<p align="center">
+  <img src="assets/screenshots/spikes-en.png" alt="Combat page: Hit reset, then Sprint reset and Jump reset" width="560">
+</p>
+
 ## Spikes
 
-In 1.8, a player you hit can't take damage again for 10 ticks, 500 ms. Spikes are short bursts of faster left clicks, placed where they count. Light, Combo and Aggressive are ready to use, and the preview plays a 5 second simulated fight with and without them, so you see how many hits they add.
+Spikes are short bursts of faster left clicks, placed where they count. Light, Combo and Aggressive are ready to use.
 
 A burst can start:
 
 - at random every few seconds, or only while you aim at a player (Random)
 - when your crosshair lands on a player (Opener)
-- when the player you hit can take damage again, at 20 CPS or more (Hit reset)
 - right after you get hit (Counter)
 
-Hit reset uses your latency: your ping from the tab list at first, then the one measured on your hits. In Combat, under Timing, you can pick Ping or Hits instead. Fine-tune sets the height, length, ramp, frequency and pause of the bursts.
-
-<p align="center">
-  <img src="assets/screenshots/spikes-en.png" alt="Combat page: a 5 second simulated fight, bursts in orange, hits in green" width="560">
-</p>
+Fine-tune sets the height, length, ramp, frequency and pause of the bursts.
 
 ## Items and menus
 
 The clicker reads what you hold and which screen is open, through a small library it loads into the game.
 
-Pick items on a column and it only clicks with one of them in hand: swords, axes or empty hand on the left, blocks, fishing rod or projectiles on the right. The fishing rod can get its own, slower range. Right click never fires with a bow, food, a potion, a bucket or an ender pearl in hand, so nothing gets wasted.
+Pick items on a column and it only clicks with one of them in hand: swords, axes or empty hand on the left, blocks, fishing rod or projectiles on the right. With a fishing rod, right click runs at 4 CPS: one cast and one pull every 500 ms. Right click never fires with a bow, food, a potion, a bucket or an ender pearl in hand, so nothing gets wasted.
 
 In inventories and chests, left click can keep going at its own speed (Inventory). In the chat and the pause menu, it always stops. With Break blocks on, aiming at a block holds the click so you mine normally. Jitter adds small random aim moves while you click. These three are under More, in the left click card.
 
@@ -84,9 +89,6 @@ The clicker needs Minecraft 1.7.10 or 1.8.9 with 64-bit Java. Click the dot to s
 
 **How do I update?**
 When a new version is out, an "Update" button shows up at the top. Click it, then Update: the clicker downloads the new version, checks it and restarts on its own, and your settings stay. Restart Minecraft afterwards. If you're on 3.0.0 or older, download the new version here once by hand.
-
-**I want to save by hand.**
-Turn off Autosave in Settings. A Save button shows up at the top, Ctrl+S works too, and the clicker asks before closing if something isn't saved.
 
 **Something is off after an update.**
 Restart Minecraft so it loads the new library.

@@ -14,11 +14,12 @@
 #include "core/State.h"
 
 namespace {
-    constexpr char    kPrefix[]   = "JAAJ1-";
-    constexpr uint8_t kVersion    = 2;
-    constexpr uint8_t kOldVersion = 1;
-    constexpr float   kFloatScale = 10.0f;
-    constexpr char    kAlphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    constexpr char    kPrefix[]       = "JAAJ1-";
+    constexpr uint8_t kVersion        = 3;
+    constexpr uint8_t kFirstVersion   = 1;
+    constexpr uint8_t kHitSyncVersion = 2;
+    constexpr float   kFloatScale     = 10.0f;
+    constexpr char    kAlphabet[]     = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
     struct FloatField {
         float Settings::* field;
@@ -41,14 +42,14 @@ namespace {
         {&Settings::spikeMinEvery, kMinEvery, kMaxEvery},
         {&Settings::spikeMaxEvery, kMinEvery, kMaxEvery},
         {&Settings::spikeCooldown, kMinCooldown, kMaxCooldown},
-        {&Settings::spikeSyncOffset, kMinSyncOffset, kMaxSyncOffset},
+        {nullptr, 0.0f, 0.0f},
         {&Settings::jitterStrength, kMinJitter, kMaxJitter},
         {&Settings::inventoryMinCps, kMinCps, kMaxCps},
         {&Settings::inventoryMaxCps, kMinCps, kMaxCps},
         {&Settings::rightMinCps, kMinCps, kMaxCps},
         {&Settings::rightMaxCps, kMinCps, kMaxCps},
-        {&Settings::rodMinCps, kMinCps, kMaxCps},
-        {&Settings::rodMaxCps, kMinCps, kMaxCps},
+        {nullptr, 0.0f, 0.0f},
+        {nullptr, 0.0f, 0.0f},
         {&Settings::tapDelay, kMinTapDelay, kMaxTapDelay},
         {&Settings::tapDuration, kMinTapDuration, kMaxTapDuration},
         {&Settings::tapChance, kMinTapChance, kMaxTapChance},
@@ -57,9 +58,10 @@ namespace {
     };
 
     constexpr bool Settings::* kBoolFields[] = {
-        &Settings::leftEnabled, &Settings::leftSpikes,          &Settings::spikeRandom,  &Settings::spikesOnPlayers,
-        &Settings::spikeOpener, &Settings::spikeHitSync,        &Settings::spikeCounter, &Settings::jitter,
-        &Settings::inventory,   &Settings::allowBreakingBlocks, &Settings::rightEnabled,
+        &Settings::leftEnabled,         &Settings::leftSpikes,   &Settings::spikeRandom,
+        &Settings::spikesOnPlayers,     &Settings::spikeOpener,  &Settings::hitReset,
+        &Settings::spikeCounter,        &Settings::jitter,       &Settings::inventory,
+        &Settings::allowBreakingBlocks, &Settings::rightEnabled,
     };
 
     constexpr std::pair<float Settings::*, float Settings::*> kRanges[] = {
@@ -70,16 +72,13 @@ namespace {
         {&Settings::spikeMinEvery, &Settings::spikeMaxEvery},
         {&Settings::inventoryMinCps, &Settings::inventoryMaxCps},
         {&Settings::rightMinCps, &Settings::rightMaxCps},
-        {&Settings::rodMinCps, &Settings::rodMaxCps},
     };
 
-    constexpr int    kHeightBit        = static_cast<int>(std::size(kBoolFields));
-    constexpr int    kSprintResetBit   = kHeightBit + 1;
-    constexpr int    kJumpResetBit     = kSprintResetBit + 1;
-    constexpr int    kOldVersionFlags  = (1 << (kHeightBit + 1)) - 1;
-    constexpr size_t kOldVersionFloats = 20;
-    constexpr int    kTapModeShift     = 2;
-    constexpr int    kTwoBits          = 0x3;
+    constexpr int    kHeightBit          = static_cast<int>(std::size(kBoolFields));
+    constexpr int    kSprintResetBit     = kHeightBit + 1;
+    constexpr int    kJumpResetBit       = kSprintResetBit + 1;
+    constexpr int    kFirstVersionFlags  = (1 << (kHeightBit + 1)) - 1;
+    constexpr size_t kFirstVersionFloats = 20;
 
     using Bytes = std::span<const uint8_t>;
 
@@ -169,6 +168,20 @@ namespace {
             return std::toupper(static_cast<unsigned char>(a)) == std::toupper(static_cast<unsigned char>(b));
         });
     }
+
+    std::optional<std::vector<uint8_t>> CheckedBody(const std::string& code) {
+        const std::string text = Trim(code);
+        if (!HasPrefix(text)) return std::nullopt;
+        auto bytes = FromBase64(text.substr(std::size(kPrefix) - 1));
+        if (!bytes || bytes->size() < 4) return std::nullopt;
+
+        const Bytes all(*bytes);
+        const Bytes trailer = all.last(2);
+        const auto  stored  = static_cast<uint16_t>(trailer[0] | (trailer[1] << 8));
+        if (stored != Checksum(all.first(all.size() - 2))) return std::nullopt;
+        bytes->resize(bytes->size() - 2);
+        return bytes;
+    }
 }
 
 namespace profilecode {
@@ -177,8 +190,10 @@ namespace profilecode {
         std::vector<uint8_t> bytes{kVersion, static_cast<uint8_t>(profile.name.size())};
         bytes.insert(bytes.end(), profile.name.begin(), profile.name.end());
 
-        for (const FloatField& f : kFloatFields)
-            PutU16(bytes, static_cast<uint16_t>(static_cast<int16_t>(std::lround(s.*f.field * kFloatScale))));
+        for (const FloatField& f : kFloatFields) {
+            const float value = f.field ? s.*f.field : 0.0f;
+            PutU16(bytes, static_cast<uint16_t>(static_cast<int16_t>(std::lround(value * kFloatScale))));
+        }
 
         uint16_t flags = 0;
         for (int i = 0; i < kHeightBit; ++i)
@@ -189,29 +204,18 @@ namespace profilecode {
         PutU16(bytes, flags);
         bytes.push_back(s.leftItemMask);
         bytes.push_back(s.rightItemMask);
-        bytes.push_back(
-            static_cast<uint8_t>(static_cast<int>(s.latencySource) | (static_cast<int>(s.tapMode) << kTapModeShift)));
         PutU16(bytes, Checksum(bytes));
         return kPrefix + ToBase64(bytes);
     }
 
     std::optional<profiles::Profile> Decode(const std::string& code) {
-        const std::string text = Trim(code);
-        if (!HasPrefix(text)) return std::nullopt;
-        const auto bytes = FromBase64(text.substr(std::size(kPrefix) - 1));
-        if (!bytes || bytes->size() < 4) return std::nullopt;
+        const auto body = CheckedBody(code);
+        if (!body) return std::nullopt;
 
-        const Bytes all(*bytes);
-        const Bytes body    = all.first(all.size() - 2);
-        const Bytes trailer = all.last(2);
-        const auto  stored  = static_cast<uint16_t>(trailer[0] | (trailer[1] << 8));
-        if (stored != Checksum(body)) return std::nullopt;
-
-        Reader  in(body);
+        Reader  in(*body);
         uint8_t version    = 0;
         uint8_t nameLength = 0;
-        if (!in.U8(version) || (version != kVersion && version != kOldVersion) || !in.U8(nameLength))
-            return std::nullopt;
+        if (!in.U8(version) || version < kFirstVersion || version > kVersion || !in.U8(nameLength)) return std::nullopt;
 
         profiles::Profile profile;
         for (int i = 0; i < nameLength; ++i) {
@@ -222,28 +226,27 @@ namespace profilecode {
         profile.name = profiles::CleanName(profile.name);
 
         Settings&    s      = profile.settings;
-        const size_t floats = version == kOldVersion ? kOldVersionFloats : std::size(kFloatFields);
+        const size_t floats = version == kFirstVersion ? kFirstVersionFloats : std::size(kFloatFields);
         for (const FloatField& f : std::span(kFloatFields).first(floats)) {
             uint16_t raw = 0;
             if (!in.U16(raw)) return std::nullopt;
-            s.*f.field = limits::Snap(static_cast<float>(static_cast<int16_t>(raw)) / kFloatScale, f.lo, f.hi);
+            if (f.field)
+                s.*f.field = limits::Snap(static_cast<float>(static_cast<int16_t>(raw)) / kFloatScale, f.lo, f.hi);
         }
 
         uint16_t flags     = 0;
         uint8_t  leftMask  = 0;
         uint8_t  rightMask = 0;
-        uint8_t  modes     = 0;
+        uint8_t  retired   = 0;
         if (!in.U16(flags) || !in.U8(leftMask) || !in.U8(rightMask)) return std::nullopt;
-        if (version == kOldVersion) flags = static_cast<uint16_t>(flags & kOldVersionFlags);
-        if (version != kOldVersion && !in.U8(modes)) return std::nullopt;
+        if (version == kFirstVersion) flags = static_cast<uint16_t>(flags & kFirstVersionFlags);
+        if (version == kHitSyncVersion && !in.U8(retired)) return std::nullopt;
         if (!in.AtEnd()) return std::nullopt;
         for (int i = 0; i < kHeightBit; ++i) s.*kBoolFields[i] = ((flags >> i) & 1u) != 0;
-        s.spikeHeight   = ((flags >> kHeightBit) & 1u) ? SpikeHeight::Target : SpikeHeight::AboveMax;
-        s.sprintReset   = ((flags >> kSprintResetBit) & 1u) != 0;
-        s.jumpReset     = ((flags >> kJumpResetBit) & 1u) != 0;
-        s.latencySource = static_cast<LatencySource>(std::min(modes & kTwoBits, static_cast<int>(LatencySource::Hits)));
-        s.tapMode =
-            static_cast<TapMode>(std::min((modes >> kTapModeShift) & kTwoBits, static_cast<int>(TapMode::BlockHit)));
+        s.spikeHeight = ((flags >> kHeightBit) & 1u) ? SpikeHeight::Target : SpikeHeight::AboveMax;
+        s.sprintReset = ((flags >> kSprintResetBit) & 1u) != 0;
+        s.jumpReset   = ((flags >> kJumpResetBit) & 1u) != 0;
+        if (version <= kHitSyncVersion) s.hitReset = s.hitReset && s.leftSpikes;
         s.leftItemMask  = static_cast<uint8_t>(leftMask & items::MaskLimit(items::kLeftCategories));
         s.rightItemMask = static_cast<uint8_t>(rightMask & items::MaskLimit(items::kRightCategories));
 

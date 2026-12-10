@@ -8,7 +8,7 @@
 
 # JAAJ Clicker
 
-Un autoclicker pour le PvP en Minecraft 1.7.10 et 1.8.9, sur Windows, Linux et macOS. Tu maintiens le bouton de la souris, il clique au CPS que tu as choisi. Il supprime aussi le hit delay et peut lancer des rafales pile quand ta cible peut reprendre des dégâts.
+Un autoclicker pour le PvP en Minecraft 1.7.10 et 1.8.9, sur Windows, Linux et macOS. Tu maintiens le bouton de la souris, il clique au CPS que tu as choisi. Il supprime aussi le hit delay et clique à 20 CPS pile quand ta cible peut reprendre des dégâts.
 
 Un seul programme, rien à installer, aucun mod, n'importe quel launcher.
 
@@ -33,34 +33,39 @@ Chaque bouton de la souris a sa plage de CPS, avec une décimale (20,5 marche). 
 
 Le No Hit Delay est toujours actif : en 1.8, un clic raté bloque le suivant pendant une demi-seconde, et le clicker annule cette attente.
 
-Le Reset de sprint (dans l'onglet Combat, nécessite la connexion au jeu) appuie sur une touche pour toi après chaque coup qui touche : le W-tap relâche avancer, le S-tap recule, le Block-hit bloque avec ton épée. Tu règles le délai après le coup, la durée (Auto te rend la touche dès que le joueur est assez loin, pour garder ta portée) et la fréquence. Ça marche le mieux avec une touche de sprint maintenue ou le toggle sprint.
+Le Reset de sprint (dans l'onglet Combat, nécessite la connexion au jeu) fait un W-tap pour toi après chaque coup qui touche : il relâche avancer, pour que ton coup suivant fasse plus de recul. Tu règles le délai après le coup, la durée (Auto te rend la touche dès que le joueur est assez loin, pour garder ta portée) et la fréquence. Ça marche le mieux avec une touche de sprint maintenue ou le toggle sprint.
 
 Le Jump reset (aussi dans Combat) saute au tick où tu prends un coup, quand tu sprintes vers le joueur que tu vises. Le saut en sprint te pousse vers l'avant et annule une partie du knockback : tu restes près de lui et tu peux retaper en premier. Une probabilité permet d'en sauter certains.
 
 Pour taper une valeur exacte, clique sur le nombre à côté d'un slider.
 
+## Le Hit reset
+
+En 1.8, un joueur que tu touches ne peut plus prendre de dégâts pendant 10 ticks, soit 500 ms. Le Hit reset (dans l'onglet Combat, nécessite la connexion au jeu) clique à 20 CPS ou plus pile quand ce temps se termine, pour que ton coup suivant passe en premier.
+
+Il vise avec ta latence : ton ping de la liste Tab au début, puis celle mesurée sur tes coups, au bout de trois. Rien à régler : la fenêtre démarre un peu en avance, donc un ping faux de quelques dizaines de ms ne change rien.
+
+<p align="center">
+  <img src="assets/screenshots/spikes-fr.png" alt="La page Combat : le Hit reset, puis le Reset de sprint et le Jump reset" width="560">
+</p>
+
 ## Les Spikes
 
-En 1.8, un joueur que tu touches ne peut plus prendre de dégâts pendant 10 ticks, soit 500 ms. Les Spikes sont de courtes rafales de clics gauches plus rapides, placées là où elles comptent. Léger, Combo et Agressif sont prêts à l'emploi, et l'aperçu joue un combat simulé de 5 secondes avec et sans, pour que tu voies combien de coups elles ajoutent.
+Les Spikes sont de courtes rafales de clics gauches plus rapides, placées là où elles comptent. Léger, Combo et Agressif sont prêts à l'emploi.
 
 Une rafale peut partir :
 
 - au hasard toutes les quelques secondes, ou seulement quand tu vises un joueur (Aléatoire)
 - quand ton viseur arrive sur un joueur (Ouverture)
-- quand le joueur que tu as touché peut reprendre des dégâts, à 20 CPS ou plus (Hit reset)
 - juste après avoir pris un coup (Riposte)
 
-Le Hit reset se sert de ta latence : ton ping de la liste Tab au début, puis celle mesurée sur tes coups. Dans Combat, sous Timing, tu peux choisir Ping ou Coups à la place. Réglages fins règle la hauteur, la durée, la montée, la fréquence et la pause des rafales.
-
-<p align="center">
-  <img src="assets/screenshots/spikes-fr.png" alt="La page Combat : un combat simulé de 5 secondes, rafales en orange, coups en vert" width="560">
-</p>
+Réglages fins règle la hauteur, la durée, la montée, la fréquence et la pause des rafales.
 
 ## Objets et menus
 
 Le clicker lit ce que tu tiens en main et l'écran ouvert, grâce à une petite bibliothèque qu'il charge dans le jeu.
 
-Choisis des objets sur une colonne et elle ne clique qu'avec l'un d'eux en main : épées, haches ou main vide à gauche, blocs, canne à pêche ou projectiles à droite. La canne à pêche peut avoir sa propre plage, plus lente. Le clic droit ne part jamais avec un arc, de la nourriture, une potion, un seau ou une ender pearl en main, donc rien n'est gaspillé.
+Choisis des objets sur une colonne et elle ne clique qu'avec l'un d'eux en main : épées, haches ou main vide à gauche, blocs, canne à pêche ou projectiles à droite. Avec une canne à pêche, le clic droit tourne à 4 CPS : un lancer et un retour toutes les 500 ms. Le clic droit ne part jamais avec un arc, de la nourriture, une potion, un seau ou une ender pearl en main, donc rien n'est gaspillé.
 
 Dans les inventaires et les coffres, le clic gauche peut continuer à sa propre vitesse (Inventaire). Dans le chat et le menu pause, il s'arrête toujours. Avec Casser les blocs, viser un bloc maintient le clic pour que tu mines normalement. Le Jitter ajoute de petits mouvements de visée aléatoires pendant les clics. Ces trois-là sont sous Plus, dans la carte du clic gauche.
 
@@ -84,9 +89,6 @@ Le clicker a besoin de Minecraft 1.7.10 ou 1.8.9 avec Java 64 bits. Clique sur l
 
 **Comment je mets à jour ?**
 Quand une nouvelle version sort, un bouton « Mise à jour » apparaît en haut. Clique dessus, puis sur Mettre à jour : le clicker télécharge la nouvelle version, la vérifie et redémarre tout seul, et tes réglages restent. Relance Minecraft ensuite. Si tu es en 3.0.0 ou avant, télécharge la nouvelle version ici une fois à la main.
-
-**Je veux enregistrer à la main.**
-Coupe la Sauvegarde auto dans Paramètres. Un bouton Enregistrer apparaît en haut, Ctrl+S marche aussi, et le clicker te demande avant de fermer si quelque chose n'est pas enregistré.
 
 **Un truc cloche après une mise à jour.**
 Relance Minecraft pour qu'il charge la nouvelle bibliothèque.

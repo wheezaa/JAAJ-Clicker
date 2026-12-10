@@ -138,11 +138,7 @@ namespace {
         ImGui_ImplSDL3_ProcessEvent(&event);
         const bool closing = event.type == SDL_EVENT_QUIT || (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED &&
                                                               event.window.windowID == SDL_GetWindowID(g_window));
-        if (!closing) return true;
-        if (gui::ConfirmClose()) return false;
-        SDL_RestoreWindow(g_window);
-        SDL_RaiseWindow(g_window);
-        return true;
+        return !closing;
     }
 
     void RaiseIfRequested() {
@@ -251,11 +247,11 @@ int main(int, char**) {
 
     state::running = false;
     input::Stop();
-    gamelink::Stop();
-    updater::Stop();
     leftClicker.Stop();
     rightClicker.Stop();
-    if (state::autoSave) config::Save();
+    gamelink::Stop();
+    updater::Stop();
+    config::Save();
 
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();

@@ -51,8 +51,6 @@ namespace {
         const char* responseTime;
         const char* gameSettings;
         const char* forwardKey;
-        const char* backKey;
-        const char* useKey;
         const char* keyPressed;
         const char* keyCode;
         const char* entityClass;
@@ -88,8 +86,6 @@ namespace {
          "field_78829_b",
          "field_71474_y",
          "field_74351_w",
-         "field_74368_y",
-         "field_74313_G",
          "field_74513_e",
          "field_74512_d",
          "net.minecraft.entity.Entity",
@@ -122,8 +118,6 @@ namespace {
          "responseTime",
          "gameSettings",
          "keyBindForward",
-         "keyBindBack",
-         "keyBindUseItem",
          "pressed",
          "keyCode",
          "net.minecraft.entity.Entity",
@@ -132,8 +126,8 @@ namespace {
          "keyBindJump",
          "onGround",
          "isSprinting"},
-        {"ave", "ayl", "S", "ag", "h", "m", "s", "bi", "c",  "a", "d", "b",  "a", "d", "wn", "au", "c",
-         "bet", "bdc", "a", "b",  "c", "t", "Y", "aa", "ag", "h", "g", "pk", "s", "u", "ac", "C",  "aw"},
+        {"ave", "ayl", "S",   "ag", "h", "m", "s", "bi", "c", "a", "d",  "b", "a", "d",  "wn", "au",
+         "c",   "bet", "bdc", "a",  "b", "c", "t", "Y",  "h", "g", "pk", "s", "u", "ac", "C",  "aw"},
     };
 
     bool Failed(JNIEnv* env) {
@@ -149,8 +143,6 @@ namespace {
 
     struct Keys {
         jobject   forward      = nullptr;
-        jobject   back         = nullptr;
-        jobject   use          = nullptr;
         jobject   jump         = nullptr;
         jclass    keyboard     = nullptr;
         jclass    mouse        = nullptr;
@@ -332,13 +324,13 @@ namespace {
             }
             if (!keys_.pressed && !ResolveKeys()) return;
             const bool starting = activeTap_ == gamelink::Tap::None;
-            if ((starting && !CanStartTap(tap)) || !TargetTooClose()) {
+            if ((starting && !PhysicallyDown(keys_.forward)) || !TargetTooClose()) {
                 if (!starting) EndTap();
                 skippedTapUntilUs_ = until;
                 return;
             }
             activeTap_ = tap;
-            HoldTap(tap);
+            SetPressed(keys_.forward, false);
         }
 
         bool TargetTooClose() {
@@ -357,25 +349,8 @@ namespace {
             return std::hypot(dx, dz);
         }
 
-        bool CanStartTap(gamelink::Tap tap) {
-            if (tap == gamelink::Tap::Block) return !PhysicallyDown(keys_.use);
-            return PhysicallyDown(keys_.forward);
-        }
-
-        void HoldTap(gamelink::Tap tap) {
-            switch (tap) {
-            case gamelink::Tap::ReleaseForward: SetPressed(keys_.forward, false); break;
-            case gamelink::Tap::StepBack:
-                SetPressed(keys_.forward, false);
-                SetPressed(keys_.back, true);
-                break;
-            case gamelink::Tap::Block: SetPressed(keys_.use, true); break;
-            case gamelink::Tap::None:  break;
-            }
-        }
-
         void EndTap() {
-            for (jobject key : {keys_.forward, keys_.back, keys_.use}) SetPressed(key, PhysicallyDown(key));
+            SetPressed(keys_.forward, PhysicallyDown(keys_.forward));
             activeTap_ = gamelink::Tap::None;
         }
 
@@ -400,12 +375,10 @@ namespace {
             jobject settings = ReadObject(minecraft_, gameSettings_, names_->gameSettings);
             if (!settings) return false;
             jobject forward  = ReadObject(settings, forwardKey_, names_->forwardKey);
-            jobject back     = ReadObject(settings, backKey_, names_->backKey);
-            jobject use      = ReadObject(settings, useKey_, names_->useKey);
             jobject jump     = ReadObject(settings, jumpKey_, names_->jumpKey);
             jclass  keyboard = LoadGameClass(loader_, "org.lwjgl.input.Keyboard");
             jclass  mouse    = LoadGameClass(loader_, "org.lwjgl.input.Mouse");
-            if (!forward || !back || !use || !jump || !keyboard || !mouse) return false;
+            if (!forward || !jump || !keyboard || !mouse) return false;
 
             jclass    binding      = env_->GetObjectClass(forward);
             jfieldID  pressed      = FindField(binding, names_->keyPressed);
@@ -415,8 +388,6 @@ namespace {
             if (Failed(env_) || !pressed || !code || !isKeyDown || !isButtonDown) return false;
 
             const Keys keys{env_->NewGlobalRef(forward),
-                            env_->NewGlobalRef(back),
-                            env_->NewGlobalRef(use),
                             env_->NewGlobalRef(jump),
                             static_cast<jclass>(env_->NewGlobalRef(keyboard)),
                             static_cast<jclass>(env_->NewGlobalRef(mouse)),
@@ -424,7 +395,7 @@ namespace {
                             code,
                             isKeyDown,
                             isButtonDown};
-            if (!keys.forward || !keys.back || !keys.use || !keys.jump || !keys.keyboard || !keys.mouse) {
+            if (!keys.forward || !keys.jump || !keys.keyboard || !keys.mouse) {
                 DeleteRefs(keys);
                 return false;
             }
@@ -452,8 +423,8 @@ namespace {
         }
 
         void DeleteRefs(const Keys& keys) {
-            for (jobject ref : {keys.forward, keys.back, keys.use, keys.jump, static_cast<jobject>(keys.keyboard),
-                                static_cast<jobject>(keys.mouse)})
+            for (jobject ref :
+                 {keys.forward, keys.jump, static_cast<jobject>(keys.keyboard), static_cast<jobject>(keys.mouse)})
                 if (ref) env_->DeleteGlobalRef(ref);
         }
 
@@ -734,8 +705,6 @@ namespace {
         LazyField          jumpKey_;
         LazyField          gameSettings_;
         LazyField          forwardKey_;
-        LazyField          backKey_;
-        LazyField          useKey_;
         uint64_t           nextKeysResolve_   = 0;
         gamelink::Tap      activeTap_         = gamelink::Tap::None;
         uint64_t           skippedTapUntilUs_ = 0;

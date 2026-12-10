@@ -48,11 +48,6 @@ namespace strings {
         const char* sprintReset     = "";
         const char* sprintResetHint = "";
         const char* tapWTap         = "";
-        const char* tapSTap         = "";
-        const char* tapBlockHit     = "";
-        const char* tapWTapHint     = "";
-        const char* tapSTapHint     = "";
-        const char* tapBlockHitHint = "";
         const char* tapDelay        = "";
         const char* tapDuration     = "";
         const char* tapChance       = "";
@@ -85,10 +80,7 @@ namespace strings {
         const char* aggressiveDesc = "";
         const char* custom         = "";
         const char* customDesc     = "";
-        const char* simFight       = "";
         const char* hits           = "";
-        const char* hitsEvery      = "";
-        const char* withoutSpikes  = "";
         const char* latencyValue   = "";
         const char* latencyDefault = "";
         const char* fineTune       = "";
@@ -111,10 +103,9 @@ namespace strings {
         const char* opener         = "";
         const char* openerHint     = "";
         const char* hitReset       = "";
-        const char* hitResetHint   = "";
+        const char* hitResetIntro  = "";
         const char* counter        = "";
         const char* counterHint    = "";
-        const char* hitResetTiming = "";
 
         const char* clickTest          = "";
         const char* clickTestIntro     = "";
@@ -132,15 +123,8 @@ namespace strings {
         const char* latencyHint        = "";
         const char* latencyDefaultHint = "";
         const char* latencyPingHint    = "";
-        const char* latencySource      = "";
-        const char* latencySourceHint  = "";
-        const char* latencyAuto        = "";
-        const char* latencyPing        = "";
-        const char* latencyHits        = "";
         const char* resets             = "";
         const char* resetsIntro        = "";
-        const char* timing             = "";
-        const char* latencySourceLink  = "";
 
         const char* profiles         = "";
         const char* importButton     = "";
@@ -156,6 +140,7 @@ namespace strings {
         const char* shareHint        = "";
         const char* copy             = "";
         const char* copied           = "";
+        const char* saveFailed       = "";
         const char* save             = "";
         const char* renameHint       = "";
         const char* nameEmpty        = "";
@@ -176,14 +161,9 @@ namespace strings {
         const char* keyTaken         = "";
         const char* language         = "";
         const char* saving           = "";
-        const char* autoSave         = "";
         const char* autoSaveHint     = "";
         const char* configFolder     = "";
         const char* openFolder       = "";
-        const char* saveChanges      = "";
-        const char* unsavedTitle     = "";
-        const char* unsavedBody      = "";
-        const char* dontSave         = "";
         const char* updateBadge      = "";
         const char* updateRestart    = "";
         const char* updateTitle      = "";
@@ -208,7 +188,6 @@ namespace strings {
 
         const char* editLeft      = "";
         const char* editRight     = "";
-        const char* editRod       = "";
         const char* editInventory = "";
         const char* editJitter    = "";
         const char* minimum       = "";
