@@ -37,6 +37,7 @@ set(IMGUI_SOURCES
 )
 
 set(APP_SOURCES
+    src/core/FightTracker.cpp
     src/core/Release.cpp
     src/core/Sha256.cpp
     src/core/Updater.cpp
@@ -52,6 +53,7 @@ set(APP_SOURCES
     src/core/FightTracker.cpp
     src/core/SprintReset.cpp
     src/core/ProfileCode.cpp
+    src/config/Clicks.cpp
     src/config/Config.cpp
     src/config/Ini.cpp
     src/ui/Theme.cpp
@@ -63,7 +65,9 @@ set(APP_SOURCES
 enable_testing()
 add_executable(JAAJTests
     tests/Tests.cpp
+    src/config/Clicks.cpp
     src/config/Ini.cpp
+    src/core/FightTracker.cpp
     src/core/Release.cpp
     src/core/Sha256.cpp
     src/core/ProfileCode.cpp

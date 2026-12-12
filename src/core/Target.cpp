@@ -2,8 +2,6 @@
 
 #include "core/GameLink.h"
 
-platform::GameWindow GetMinecraftWindow() { return platform::ForegroundGame(); }
-
 GameView ObserveGame(const platform::GameWindow& minecraft) {
     if (const auto live = gamelink::LiveState(minecraft)) {
         GameView view;
@@ -26,11 +24,4 @@ GameView ObserveGame(const platform::GameWindow& minecraft) {
     view.inGame      = platform::CursorLooksInGame(minecraft);
     view.inContainer = !view.inGame;
     return view;
-}
-
-bool IsInGame(const platform::GameWindow& minecraft) { return ObserveGame(minecraft).inGame; }
-
-bool IsMinecraftMenuOpen() {
-    const platform::GameWindow mc = GetMinecraftWindow();
-    return mc && !IsInGame(mc);
 }

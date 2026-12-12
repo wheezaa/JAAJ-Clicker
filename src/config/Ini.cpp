@@ -7,12 +7,6 @@
 #include <utility>
 
 namespace {
-    bool SameName(std::string_view a, std::string_view b) {
-        return std::ranges::equal(a, b, [](char x, char y) {
-            return std::tolower(static_cast<unsigned char>(x)) == std::tolower(static_cast<unsigned char>(y));
-        });
-    }
-
     std::string_view Trim(std::string_view text) {
         const size_t first = text.find_first_not_of(" \t\r");
         if (first == std::string_view::npos) return {};
@@ -22,6 +16,12 @@ namespace {
 }
 
 namespace config {
+    bool SameName(std::string_view a, std::string_view b) {
+        return std::ranges::equal(a, b, [](char x, char y) {
+            return std::tolower(static_cast<unsigned char>(x)) == std::tolower(static_cast<unsigned char>(y));
+        });
+    }
+
     Ini::Ini(std::filesystem::path path) : path_(std::move(path)) {
         std::ifstream file(path_, std::ios::binary);
         Section*      current = nullptr;

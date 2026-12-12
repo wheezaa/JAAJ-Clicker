@@ -34,5 +34,6 @@ namespace config {
         std::vector<Section>  sections_;
     };
 
+    bool SameName(std::string_view a, std::string_view b);
     bool MoveFileIfMissing(const std::filesystem::path& from, const std::filesystem::path& to);
 }

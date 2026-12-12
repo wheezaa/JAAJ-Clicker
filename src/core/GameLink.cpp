@@ -15,9 +15,10 @@
 #include "core/Timer.h"
 
 namespace {
-    constexpr auto     kPoll          = std::chrono::milliseconds(500);
-    constexpr uint64_t kRetryInjectMs = 10000;
-    constexpr uint64_t kStateFreshMs  = 250;
+    constexpr auto     kPoll           = std::chrono::milliseconds(500);
+    constexpr uint64_t kRetryInjectMs  = 10000;
+    constexpr uint64_t kStateFreshMs   = 250;
+    constexpr uint32_t kAlwaysPermille = 1000;
 
     gamelink::Channel* g_channel = nullptr;
     std::jthread       g_thread;
@@ -80,6 +81,7 @@ namespace gamelink {
         if (g_channel) {
             g_channel->tap               = static_cast<uint32_t>(Tap::None);
             g_channel->jumpResetPermille = 0;
+            g_channel->strikeBack        = 0;
             g_channel->noHitDelay        = 0;
             g_channel->unload            = 1;
             g_channel                    = nullptr;
@@ -87,18 +89,21 @@ namespace gamelink {
         }
     }
 
-    void RequestTap(Tap tap, double fromMs, double untilMs, double rangeBlocks) {
+    void RequestTap(double fromMs, double untilMs, double rangeBlocks) {
         if (!g_channel) return;
         g_channel->tap        = static_cast<uint32_t>(Tap::None);
         g_channel->tapFromUs  = static_cast<uint64_t>(fromMs * 1000.0);
         g_channel->tapUntilUs = static_cast<uint64_t>(untilMs * 1000.0);
         g_channel->tapRangeMm = static_cast<uint32_t>(std::lround(std::max(rangeBlocks, 0.0) * 1000.0));
-        g_channel->tap        = static_cast<uint32_t>(tap);
+        g_channel->tap        = static_cast<uint32_t>(Tap::ReleaseForward);
     }
 
-    void ArmJumpReset(double chancePercent) {
-        if (!g_channel) return;
-        g_channel->jumpResetPermille = static_cast<uint32_t>(std::lround(std::clamp(chancePercent, 0.0, 100.0) * 10.0));
+    void ArmJumpReset(bool armed) {
+        if (g_channel) g_channel->jumpResetPermille = armed ? kAlwaysPermille : 0u;
+    }
+
+    void ArmStrikeBack(bool armed) {
+        if (g_channel) g_channel->strikeBack = armed ? 1u : 0u;
     }
 
     Status GetStatus() { return g_channel ? static_cast<Status>(g_channel->status.load()) : Status::Idle; }

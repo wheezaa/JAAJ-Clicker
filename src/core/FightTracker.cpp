@@ -14,23 +14,13 @@ namespace {
     constexpr double kFreshTargetMs    = 600.0;
     constexpr double kEngagedMs        = 700.0;
     constexpr double kComboGapMs       = 1500.0;
-    constexpr int    kNoTarget         = -1;
 }
 
 FightTracker::FightTracker() { Reset(); }
 
 LatencyOrigin FightTracker::Origin() const {
-    const bool measured  = samples_.size() >= kMinSamples;
-    const bool pingKnown = pingMs_ > 0.0;
-    switch (source_) {
-    case LatencySource::Hits: return measured ? LatencyOrigin::Hits : LatencyOrigin::Default;
-    case LatencySource::Ping:
-        if (pingKnown) return LatencyOrigin::Ping;
-        return measured ? LatencyOrigin::Hits : LatencyOrigin::Default;
-    case LatencySource::Auto: break;
-    }
-    if (measured) return LatencyOrigin::Hits;
-    return pingKnown ? LatencyOrigin::Ping : LatencyOrigin::Default;
+    if (samples_.size() >= kMinSamples) return LatencyOrigin::Hits;
+    return pingMs_ > 0.0 ? LatencyOrigin::Ping : LatencyOrigin::Default;
 }
 
 double FightTracker::LatencyMs() const {
@@ -67,30 +57,21 @@ void FightTracker::Publish() {
     state::SetFightStats(stats_);
 }
 
-void FightTracker::Observe(const CombatView& combat, double nowMs, LatencySource source) {
+void FightTracker::Observe(const CombatView& combat, double nowMs) {
     if (state::fightStatsReset.exchange(false)) Reset();
 
     const double ping    = std::min(combat.pingMs, kMaxSampleMs);
-    bool         changed = source != source_ || std::abs(ping - pingMs_) >= kPingChangeMs;
-    source_              = source;
+    bool         changed = std::abs(ping - pingMs_) >= kPingChangeMs;
     if (changed) pingMs_ = ping;
 
-    const bool targetChanged = synced_ && combat.targetId != targetId_;
-    const bool sameTarget    = synced_ && !targetChanged && combat.targetId != kNoTarget;
-    const bool newTargetHurt = sameTarget && combat.targetHurts != targetHurts_;
-    const bool newSelfHurt   = synced_ && combat.selfHurts != selfHurts_;
-    synced_                  = true;
-    targetId_                = combat.targetId;
-    targetHurts_             = combat.targetHurts;
-    selfHurts_               = combat.selfHurts;
-
-    if (targetChanged || newSelfHurt) {
+    const HurtEvents hurts = hurts_.Update(combat);
+    if (hurts.targetChanged || hurts.selfHurt) {
         changed      = changed || stats_.combo != 0;
         stats_.combo = 0;
-        if (targetChanged) freshClickMs_ = -1.0;
+        if (hurts.targetChanged) freshClickMs_ = -1.0;
     }
 
-    if (newTargetHurt) {
+    if (hurts.targetHurt) {
         const double hurtAt = combat.targetHurtAtMs;
         if (freshClickMs_ >= 0.0) {
             AddLatencySample(hurtAt - freshClickMs_);

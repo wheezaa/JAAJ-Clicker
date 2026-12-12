@@ -26,10 +26,6 @@ namespace items {
         {Category::Projectiles, "Projectiles", "Snowballs and eggs"},
     };
 
-    inline constexpr int     kRodIndex = 1;
-    inline constexpr uint8_t kRodBit   = 1u << kRodIndex;
-    static_assert(kRightCategories[kRodIndex].category == Category::FishingRod);
-
     inline constexpr int kEmptyHandId    = 0;
     inline constexpr int kLastBlockId    = 255;
     inline constexpr int kFishingRodId   = 346;

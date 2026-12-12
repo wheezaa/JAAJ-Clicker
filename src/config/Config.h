@@ -2,5 +2,5 @@
 
 namespace config {
     void Load();
-    void Save();
+    bool Save();
 }
