@@ -19,5 +19,6 @@ namespace config {
     void        WriteInt(Ini& ini, const std::string& section, const std::string& key, int value);
 
     Settings ReadClicks(const Ini& ini, const Place& at, const Settings& defaults);
+    Settings UpgradeDefaults(const Ini& ini, const Place& at, const Settings& s);
     void     WriteClicks(Ini& ini, const Place& at, const Settings& s);
 }

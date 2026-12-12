@@ -1,6 +1,8 @@
 #include "config/Config.h"
 
+#include <filesystem>
 #include <string>
+#include <system_error>
 #include <vector>
 
 #include "config/Clicks.h"
@@ -45,6 +47,15 @@ namespace {
         profiles::Replace(std::move(list), active);
     }
 
+    void KeepOldConfig(const Ini& ini) {
+        if (!ini.Get("Left", "SpikeCooldown")) return;
+        const std::filesystem::path path   = platform::ConfigPath();
+        std::filesystem::path       backup = path;
+        backup.replace_filename("config-old.ini");
+        std::error_code error;
+        std::filesystem::copy_file(path, backup, std::filesystem::copy_options::skip_existing, error);
+    }
+
     Language ReadLanguage(const Ini& ini) {
         const std::string code = ReadText(ini, "Interface", "Language");
         if (code == "fr") return Language::French;
@@ -77,8 +88,8 @@ namespace config {
         state::language     = ReadLanguage(ini);
         state::checkUpdates = ReadBool(ini, "Interface", "CheckUpdates", true);
 
-        state::SetSettings(ReadClicks(ini, kBasePlace, Settings{}));
-
+        KeepOldConfig(ini);
+        state::SetSettings(config::UpgradeDefaults(ini, kBasePlace, ReadClicks(ini, kBasePlace, Settings{})));
         LoadProfiles(ini);
     }
 

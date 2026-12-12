@@ -34,43 +34,46 @@ namespace {
         {&Settings::leftMaxCps, kMinCps, kMaxCps},
         {&Settings::spikeMinBoost, kMinBoost, kMaxBoost},
         {&Settings::spikeMaxBoost, kMinBoost, kMaxBoost},
-        {&Settings::spikeMinTarget, kMinCps, kMaxCps},
-        {&Settings::spikeMaxTarget, kMinCps, kMaxCps},
-        {&Settings::spikeMinDuration, kMinDuration, kMaxDuration},
-        {&Settings::spikeMaxDuration, kMinDuration, kMaxDuration},
-        {&Settings::spikeRamp, kMinRamp, kMaxRamp},
-        {&Settings::spikeMinEvery, kMinEvery, kMaxEvery},
-        {&Settings::spikeMaxEvery, kMinEvery, kMaxEvery},
-        {&Settings::spikeCooldown, kMinCooldown, kMaxCooldown},
+        {nullptr, kMinCps, kMaxCps},
+        {nullptr, kMinCps, kMaxCps},
+        {nullptr, 0.0f, 0.0f},
+        {nullptr, 0.0f, 0.0f},
+        {nullptr, 0.0f, 0.0f},
+        {nullptr, 0.0f, 0.0f},
+        {nullptr, 0.0f, 0.0f},
+        {nullptr, 0.0f, 0.0f},
         {nullptr, 0.0f, 0.0f},
         {&Settings::jitterStrength, kMinJitter, kMaxJitter},
-        {&Settings::inventoryMinCps, kMinCps, kMaxCps},
-        {&Settings::inventoryMaxCps, kMinCps, kMaxCps},
+        {nullptr, 0.0f, 0.0f},
+        {nullptr, 0.0f, 0.0f},
         {&Settings::rightMinCps, kMinCps, kMaxCps},
         {&Settings::rightMaxCps, kMinCps, kMaxCps},
         {nullptr, 0.0f, 0.0f},
         {nullptr, 0.0f, 0.0f},
-        {&Settings::tapDelay, kMinTapDelay, kMaxTapDelay},
-        {&Settings::tapDuration, kMinTapDuration, kMaxTapDuration},
-        {&Settings::tapChance, kMinTapChance, kMaxTapChance},
-        {&Settings::tapRange, kMinTapRange, kMaxTapRange},
-        {&Settings::jumpChance, kMinTapChance, kMaxTapChance},
+        {nullptr, 0.0f, 0.0f},
+        {nullptr, 0.0f, 0.0f},
+        {nullptr, 0.0f, 0.0f},
+        {nullptr, 0.0f, 0.0f},
+        {nullptr, 0.0f, 0.0f},
     };
 
     constexpr bool Settings::* kBoolFields[] = {
-        &Settings::leftEnabled,         &Settings::leftSpikes,   &Settings::spikeRandom,
-        &Settings::spikesOnPlayers,     &Settings::spikeOpener,  &Settings::hitReset,
-        &Settings::spikeCounter,        &Settings::jitter,       &Settings::inventory,
-        &Settings::allowBreakingBlocks, &Settings::rightEnabled,
+        &Settings::leftEnabled,
+        &Settings::leftSpikes,
+        nullptr,
+        nullptr,
+        nullptr,
+        &Settings::hitReset,
+        nullptr,
+        &Settings::jitter,
+        &Settings::inventory,
+        &Settings::allowBreakingBlocks,
+        &Settings::rightEnabled,
     };
 
     constexpr std::pair<float Settings::*, float Settings::*> kRanges[] = {
         {&Settings::leftMinCps, &Settings::leftMaxCps},
         {&Settings::spikeMinBoost, &Settings::spikeMaxBoost},
-        {&Settings::spikeMinTarget, &Settings::spikeMaxTarget},
-        {&Settings::spikeMinDuration, &Settings::spikeMaxDuration},
-        {&Settings::spikeMinEvery, &Settings::spikeMaxEvery},
-        {&Settings::inventoryMinCps, &Settings::inventoryMaxCps},
         {&Settings::rightMinCps, &Settings::rightMaxCps},
     };
 
@@ -80,6 +83,8 @@ namespace {
     constexpr int    kStrikeBackBit      = kJumpResetBit + 1;
     constexpr int    kFirstVersionFlags  = (1 << (kHeightBit + 1)) - 1;
     constexpr size_t kFirstVersionFloats = 20;
+    constexpr size_t kMinTargetSlot      = 4;
+    constexpr size_t kMaxTargetSlot      = 5;
 
     using Bytes = std::span<const uint8_t>;
 
@@ -183,6 +188,20 @@ namespace {
         bytes->resize(bytes->size() - 2);
         return bytes;
     }
+
+    void ApplyFlags(Settings& s, uint16_t flags, uint8_t version, float minTarget, float maxTarget) {
+        for (int i = 0; i < kHeightBit; ++i)
+            if (kBoolFields[i]) s.*kBoolFields[i] = ((flags >> i) & 1u) != 0;
+        s.sprintReset = ((flags >> kSprintResetBit) & 1u) != 0;
+        s.jumpReset   = ((flags >> kJumpResetBit) & 1u) != 0;
+        if (version <= kHitSyncVersion) s.hitReset = s.hitReset && s.leftSpikes;
+        if ((flags >> kStrikeBackBit) & 1u) s.hitReset = true;
+        if ((flags >> kHeightBit) & 1u) {
+            const float maxCps = std::max(s.leftMinCps, s.leftMaxCps);
+            s.spikeMinBoost    = limits::BoostAbove(maxCps, minTarget);
+            s.spikeMaxBoost    = limits::BoostAbove(maxCps, maxTarget);
+        }
+    }
 }
 
 namespace profilecode {
@@ -198,11 +217,9 @@ namespace profilecode {
 
         uint16_t flags = 0;
         for (int i = 0; i < kHeightBit; ++i)
-            if (s.*kBoolFields[i]) flags = static_cast<uint16_t>(flags | (1u << i));
-        if (s.spikeHeight == SpikeHeight::Target) flags = static_cast<uint16_t>(flags | (1u << kHeightBit));
+            if (kBoolFields[i] && s.*kBoolFields[i]) flags = static_cast<uint16_t>(flags | (1u << i));
         if (s.sprintReset) flags = static_cast<uint16_t>(flags | (1u << kSprintResetBit));
         if (s.jumpReset) flags = static_cast<uint16_t>(flags | (1u << kJumpResetBit));
-        if (s.strikeBack) flags = static_cast<uint16_t>(flags | (1u << kStrikeBackBit));
         PutU16(bytes, flags);
         bytes.push_back(s.leftItemMask);
         bytes.push_back(s.rightItemMask);
@@ -229,11 +246,13 @@ namespace profilecode {
 
         Settings&    s      = profile.settings;
         const size_t floats = version == kFirstVersion ? kFirstVersionFloats : std::size(kFloatFields);
-        for (const FloatField& f : std::span(kFloatFields).first(floats)) {
+        float        slots[std::size(kFloatFields)] = {};
+        for (size_t i = 0; i < floats; ++i) {
             uint16_t raw = 0;
             if (!in.U16(raw)) return std::nullopt;
-            if (f.field)
-                s.*f.field = limits::Snap(static_cast<float>(static_cast<int16_t>(raw)) / kFloatScale, f.lo, f.hi);
+            const FloatField& f = kFloatFields[i];
+            slots[i]            = limits::Snap(static_cast<float>(static_cast<int16_t>(raw)) / kFloatScale, f.lo, f.hi);
+            if (f.field) s.*f.field = slots[i];
         }
 
         uint16_t flags     = 0;
@@ -244,12 +263,7 @@ namespace profilecode {
         if (version == kFirstVersion) flags = static_cast<uint16_t>(flags & kFirstVersionFlags);
         if (version == kHitSyncVersion && !in.U8(retired)) return std::nullopt;
         if (!in.AtEnd()) return std::nullopt;
-        for (int i = 0; i < kHeightBit; ++i) s.*kBoolFields[i] = ((flags >> i) & 1u) != 0;
-        s.spikeHeight = ((flags >> kHeightBit) & 1u) ? SpikeHeight::Target : SpikeHeight::AboveMax;
-        s.sprintReset = ((flags >> kSprintResetBit) & 1u) != 0;
-        s.jumpReset   = ((flags >> kJumpResetBit) & 1u) != 0;
-        s.strikeBack  = ((flags >> kStrikeBackBit) & 1u) != 0;
-        if (version <= kHitSyncVersion) s.hitReset = s.hitReset && s.leftSpikes;
+        ApplyFlags(s, flags, version, slots[kMinTargetSlot], slots[kMaxTargetSlot]);
         s.leftItemMask  = static_cast<uint8_t>(leftMask & items::MaskLimit(items::kLeftCategories));
         s.rightItemMask = static_cast<uint8_t>(rightMask & items::MaskLimit(items::kRightCategories));
 

@@ -13,7 +13,7 @@ An autoclicker for Minecraft 1.7.10 and 1.8.9 PvP, on Windows, Linux and macOS. 
 One program, nothing to install, no mod, any launcher.
 
 <p align="center">
-  <img src="assets/screenshots/clicker-en.png" alt="Left click and right click cards, each with its CPS range, a Combat summary and item filters" width="560">
+  <img src="assets/screenshots/clicker-en.png" alt="Left click and right click cards, each with its CPS range, above the Combat card with Hit reset, W-tap, Jump reset and Spikes" width="560">
 </p>
 
 ## Start
@@ -33,35 +33,19 @@ Each mouse button has its own CPS range, with one decimal (20.5 works). Every cl
 
 No Hit Delay is always on: in 1.8 a missed click blocks the next one for half a second, and the clicker cancels that wait.
 
-Sprint reset (in the Combat tab, needs the game link) W-taps for you after each hit that lands: it lets go of forward, so your next hit knocks back more. You set the delay after the hit, the duration (Auto gives the key back as soon as the player is far enough, so you keep your reach) and how often it happens. It always lets go long enough for the sprint to count again, and it starts sprinting again for you.
-
-Jump reset (also in Combat) jumps the tick you get hit, while you sprint at the player you aim at. The sprint jump pushes you forward and cancels part of the knockback, so you stay close and can hit back first. A chance setting lets you skip some.
-
-Strike back (also in Combat) clicks at 20 CPS for a moment each time you get hit, as long as you aim at the player. While you sprint, every click that reaches them slows you down, so it also cuts the knockback you just took. The rest of the time you keep your own range.
-
 To type an exact value, click the number next to a slider.
 
-## Hit reset
+## Combat
 
-In 1.8, a player you hit can't take damage again for 10 ticks, 500 ms. Hit reset (in the Combat tab, needs the game link) clicks at 20 CPS or more right when that time ends and until your next hit lands, so you hit first.
+These four are in the Combat card and need the game link. Hit reset is on from the start, you turn on the others when you want them.
 
-It aims with your latency: your ping from the tab list at first, then the one measured on your hits, after three of them. Nothing to set: the window starts a bit early, so a ping that is off by a few dozen ms changes nothing.
+In 1.8, a player you hit can't take damage again for 10 ticks, 500 ms. Hit reset clicks at 20 CPS or more right when that time ends and until your next hit lands, so you hit first. It does the same for a moment when you get hit while you aim at a player: if you sprint, every click that reaches them cuts the KB you just took. It goes above your CPS range, so turn it off on a server that caps CPS below 20. It aims with your latency, measured on your own hits: nothing to set.
 
-<p align="center">
-  <img src="assets/screenshots/spikes-en.png" alt="Combat page: Hit reset, then Sprint reset and Jump reset" width="560">
-</p>
+W-tap restarts your sprint after each hit. The server only counts your sprint KB once, so a second hit in the same run pushes less. The clicker lets go of forward until your sprint has stopped, gives the key back once the player is far enough, and starts sprinting again for you. Just keep forward held.
 
-## Spikes
+Jump reset jumps the tick you get hit, when you sprint at the player you aim at. The jump pushes you toward them, so you take less KB and stay close.
 
-Spikes are short bursts of faster left clicks, placed where they count. Light, Combo and Aggressive are ready to use.
-
-A burst can start:
-
-- at random every few seconds, or only while you aim at a player (Random)
-- when your crosshair lands on a player (Opener)
-- right after you get hit (Counter)
-
-Fine-tune sets the height, length, ramp, frequency and pause of the bursts.
+Spikes are short bursts above your CPS range. You set how many CPS they add to your max: at 12 CPS, +5–7 gives bursts at 17 to 19. One starts when your crosshair lands on a player, then every 1 to 3 seconds while you stay on them.
 
 ## Items and menus
 
@@ -69,7 +53,7 @@ The clicker reads what you hold and which screen is open, through a small librar
 
 Pick items on a column and it only clicks with one of them in hand: swords, axes or empty hand on the left, blocks, fishing rod or projectiles on the right. With a fishing rod, right click runs at 4 CPS: one cast and one pull every 500 ms. Right click never fires with a bow, food, a potion, a bucket or an ender pearl in hand, so nothing gets wasted.
 
-In inventories and chests, left click can keep going at its own speed (Inventory). In the chat and the pause menu, it always stops. With Break blocks on, aiming at a block holds the click so you mine normally. Jitter adds small random aim moves while you click. These three are under More, in the left click card.
+With Break blocks on (it is from the start), aiming at a block holds the click, so you mine normally. Inventory keeps left click going in inventories and chests, at the same CPS. In the chat and the pause menu, it always stops. Jitter adds small random aim moves while you click. These three are under More, in the left click card, with the left click items.
 
 ## Arena and profiles
 

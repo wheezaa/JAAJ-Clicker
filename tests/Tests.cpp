@@ -41,23 +41,13 @@ namespace {
         const Settings& s = profile->settings;
         Check(profile->name == "Golden", "golden name");
         Check(s.leftMinCps == 11.5f && s.leftMaxCps == 15.0f, "golden left range");
-        Check(s.spikeMinBoost == 2.0f && s.spikeMaxBoost == 7.0f, "golden boost");
-        Check(s.spikeMinTarget == 21.0f && s.spikeMaxTarget == 24.5f, "golden target");
-        Check(s.spikeMinDuration == 150.0f && s.spikeMaxDuration == 450.0f, "golden duration");
-        Check(s.spikeRamp == 40.0f && s.spikeCooldown == 300.0f, "golden ramp and cooldown");
-        Check(s.spikeMinEvery == 1.5f && s.spikeMaxEvery == 4.0f, "golden frequency");
+        Check(s.spikeMinBoost == 6.0f && s.spikeMaxBoost == 9.5f, "golden target becomes a boost above the max");
         Check(s.jitterStrength == 3.0f, "golden jitter");
-        Check(s.inventoryMinCps == 7.0f && s.inventoryMaxCps == 9.5f, "golden inventory range");
         Check(s.rightMinCps == 13.0f && s.rightMaxCps == 17.0f, "golden right range");
-        Check(s.leftEnabled && s.leftSpikes && !s.spikeRandom && s.spikesOnPlayers, "golden flags 1");
-        Check(!s.spikeOpener && s.hitReset && !s.spikeCounter && s.jitter, "golden flags 2");
-        Check(!s.inventory && s.allowBreakingBlocks && !s.rightEnabled, "golden flags 3");
-        Check(s.spikeHeight == SpikeHeight::Target, "golden height");
+        Check(s.leftEnabled && s.leftSpikes && s.hitReset && s.jitter, "golden flags 1");
+        Check(!s.inventory && s.allowBreakingBlocks && !s.rightEnabled, "golden flags 2");
         Check(s.leftItemMask == 5 && s.rightItemMask == 2, "golden item masks");
-        Check(!s.sprintReset, "golden code keeps the new defaults");
-        Check(s.tapDelay == 0.0f && s.tapDuration == 0.0f && s.tapChance == 100.0f && s.tapRange == 2.8f &&
-                  !s.jumpReset && s.jumpChance == 100.0f,
-              "golden code keeps the tap values");
+        Check(!s.sprintReset && !s.jumpReset, "golden code keeps the resets off");
     }
 
     void CodeRoundTrips() {
@@ -68,22 +58,17 @@ namespace {
         profile.settings.hitReset                   = true;
         profile.settings.rightItemMask              = 4;
         profile.settings.sprintReset                = true;
-        profile.settings.tapDelay                   = 35.0f;
-        profile.settings.tapDuration                = 120.5f;
-        profile.settings.tapChance                  = 60.0f;
-        profile.settings.tapRange                   = 3.0f;
+        profile.settings.spikeMinBoost              = 5.0f;
+        profile.settings.spikeMaxBoost              = 7.0f;
         profile.settings.jumpReset                  = true;
-        profile.settings.jumpChance                 = 85.0f;
         const std::optional<profiles::Profile> back = profilecode::Decode(profilecode::Encode(profile));
         Check(back && back->name == profile.name, "round trip name");
         Check(back && back->settings.leftMinCps == 12.5f && back->settings.rightMaxCps == 25.5f, "round trip values");
         Check(back && back->settings.hitReset && !back->settings.leftSpikes && back->settings.rightItemMask == 4,
               "round trip flags");
         Check(back && back->settings.sprintReset, "round trip sprint reset");
-        Check(back && back->settings.tapDelay == 35.0f && back->settings.tapDuration == 120.5f &&
-                  back->settings.tapChance == 60.0f && back->settings.tapRange == 3.0f,
-              "round trip tap values");
-        Check(back && back->settings.jumpReset && back->settings.jumpChance == 85.0f, "round trip jump reset");
+        Check(back && back->settings.spikeMinBoost == 5.0f && back->settings.spikeMaxBoost == 7.0f, "round trip boost");
+        Check(back && back->settings.jumpReset, "round trip jump reset");
     }
 
     void BrokenCodesAreRefused() {
@@ -101,36 +86,15 @@ namespace {
         s.leftMinCps          = 11.5f;
         s.leftMaxCps          = 15.0f;
         s.leftSpikes          = true;
-        s.spikeHeight         = SpikeHeight::Target;
-        s.spikeMinBoost       = 2.0f;
-        s.spikeMaxBoost       = 7.0f;
-        s.spikeMinTarget      = 21.0f;
-        s.spikeMaxTarget      = 24.5f;
-        s.spikeMinDuration    = 150.0f;
-        s.spikeMaxDuration    = 450.0f;
-        s.spikeRamp           = 40.0f;
-        s.spikeMinEvery       = 1.5f;
-        s.spikeMaxEvery       = 4.0f;
-        s.spikeCooldown       = 300.0f;
-        s.spikeRandom         = false;
-        s.spikesOnPlayers     = false;
-        s.spikeOpener         = false;
-        s.hitReset            = true;
-        s.spikeCounter        = false;
+        s.spikeMinBoost       = 6.0f;
+        s.spikeMaxBoost       = 9.5f;
+        s.hitReset            = false;
         s.jitter              = true;
         s.jitterStrength      = 3.0f;
         s.inventory           = true;
-        s.inventoryMinCps     = 7.0f;
-        s.inventoryMaxCps     = 9.5f;
-        s.allowBreakingBlocks = true;
+        s.allowBreakingBlocks = false;
         s.sprintReset         = true;
-        s.tapDelay            = 35.0f;
-        s.tapDuration         = 120.5f;
-        s.tapChance           = 60.0f;
-        s.tapRange            = 3.0f;
         s.jumpReset           = true;
-        s.jumpChance          = 85.0f;
-        s.strikeBack          = true;
         s.leftItemMask        = 5;
         s.rightEnabled        = true;
         s.rightMinCps         = 13.0f;
@@ -153,8 +117,7 @@ namespace {
     void GoldenCodeV2StillDecodes() {
         const std::optional<profiles::Profile> profile  = profilecode::Decode(kGoldenCodeV2);
         Settings                               expected = EveryValueChanged();
-        expected.hitReset                               = false;
-        expected.strikeBack                             = false;
+        expected.allowBreakingBlocks                    = true;
         Check(profile && profile->name == "Golden 2", "golden v2 name");
         Check(profile && profile->settings == expected, "golden v2 settings");
     }
@@ -162,15 +125,19 @@ namespace {
     void GoldenCodeV3StillDecodes() {
         const std::optional<profiles::Profile> profile  = profilecode::Decode(kGoldenCodeV3);
         Settings                               expected = EveryValueChanged();
-        expected.strikeBack                             = false;
+        expected.allowBreakingBlocks                    = true;
+        expected.hitReset                               = true;
         Check(profile && profile->name == "Golden 3", "golden v3 name");
         Check(profile && profile->settings == expected, "golden v3 settings");
     }
 
     void GoldenCodeV4StillDecodes() {
-        const std::optional<profiles::Profile> profile = profilecode::Decode(kGoldenCodeV4);
+        const std::optional<profiles::Profile> profile  = profilecode::Decode(kGoldenCodeV4);
+        Settings                               expected = EveryValueChanged();
+        expected.allowBreakingBlocks                    = true;
+        expected.hitReset                               = true;
         Check(profile && profile->name == "Golden 4", "golden v4 name");
-        Check(profile && profile->settings == EveryValueChanged(), "golden v4 settings");
+        Check(profile && profile->settings == expected, "golden v4 settings");
     }
 
     void OldHitSyncKeyFollowsSpikes() {
@@ -181,6 +148,44 @@ namespace {
         Check(config::ReadClicks(ini, base, Settings{}).hitReset, "old hit sync with spikes turns hit reset on");
         ini.Set("Left", "Spikes", "0");
         Check(!config::ReadClicks(ini, base, Settings{}).hitReset, "old hit sync without spikes stays off");
+    }
+
+    void OldSettingsMoveToTheNewOnes() {
+        const std::filesystem::path none = std::filesystem::temp_directory_path() / "JAAJTests-none.ini";
+        const config::Place         base{"Left", "Right", "", ""};
+        const auto                  load = [&](const config::Ini& ini) {
+            return config::UpgradeDefaults(ini, base, config::ReadClicks(ini, base, Settings{}));
+        };
+        Check(load(config::Ini(none)) == Settings{}, "a new player gets the defaults");
+
+        config::Ini old(none);
+        for (const char* key : {"Spikes", "SpikeHeight", "AllowBreakingBlocks"}) old.Set("Left", key, "0");
+        old.Set("Left", "SpikeHitSync", "1");
+        old.Set("Left", "MinCps", "10.0");
+        Check(load(old) == Settings{}, "an untouched old config gets the new defaults");
+        old.Set("Left", "MinCps", "9.0");
+        Check(!load(old).hitReset && !load(old).allowBreakingBlocks, "a changed old config keeps its choices");
+
+        config::Ini strike(none);
+        config::WriteClicks(strike, base, Settings{});
+        strike.Set("Left", "HitReset", "0");
+        strike.Set("Left", "StrikeBack", "1");
+        Settings merged = load(strike);
+        Check(merged.hitReset, "strike back turns hit reset on");
+        merged.hitReset = false;
+        config::WriteClicks(strike, base, merged);
+        Check(!load(strike).hitReset, "hit reset stays off once turned off");
+
+        config::Ini target(none);
+        config::WriteClicks(target, base, Settings{});
+        target.Set("Left", "SpikeHeight", "1");
+        target.Set("Left", "SpikeMinTarget", "19.0");
+        target.Set("Left", "SpikeMaxTarget", "21.0");
+        Settings boosted = load(target);
+        Check(boosted.spikeMinBoost == 5.0f && boosted.spikeMaxBoost == 7.0f, "exact CPS becomes a boost");
+        boosted.spikeMinBoost = 2.0f;
+        config::WriteClicks(target, base, boosted);
+        Check(load(target).spikeMinBoost == 2.0f, "the boost is not converted twice");
     }
 
     void RemovingAnotherProfileKeepsLiveSettings() {
@@ -269,12 +274,41 @@ namespace {
         Check(interval(3010.0) == 200.0, "another target closes the window");
     }
 
+    void SpikesClickAboveTheMax() {
+        Settings s;
+        s.leftMinCps              = 12.0f;
+        s.leftMaxCps              = 12.0f;
+        s.hitReset                = false;
+        s.leftSpikes              = true;
+        s.spikeMinBoost           = 5.0f;
+        s.spikeMaxBoost           = 7.0f;
+        const RhythmParams params = ColumnParams(s, true);
+        Check(params.spikes.minCps == 17.0 && params.spikes.maxCps == 19.0, "a boost counts from the max CPS");
+
+        std::mt19937 rng{7919};
+        Rhythm       rhythm;
+        CombatView   combat;
+        const auto   cps = [&](double nowMs) {
+            rhythm.Observe(params, combat, nowMs, 100.0, true, rng);
+            return 1000.0 / rhythm.Next(params, nowMs, rng).intervalMs;
+        };
+        const auto isBase  = [](double value) { return value > 11.9 && value < 12.1; };
+        const auto isBurst = [](double value) { return value > 16.9 && value < 19.1; };
+        for (double t = 0.0; t < 5000.0; t += 50.0) Check(isBase(cps(t)), "no burst without a player");
+        combat.onPlayer = true;
+        Check(isBurst(cps(5000.0)), "a burst starts when the aim reaches a player");
+        Check(isBase(cps(5401.0)), "the burst ends after 400 ms at most");
+        int bursts = 0;
+        for (double t = 5450.0; t < 15000.0; t += 50.0) bursts += isBurst(cps(t)) ? 1 : 0;
+        Check(bursts > 0 && bursts < 96, "bursts come back while the aim stays on the player");
+    }
+
     void TapEndsBeforeTheNextHit() {
-        const TapWindow low = PlanTap(1000.0, 50.0, 300.0, 60.0);
-        Check(low.fromMs == 1050.0 && low.untilMs == 1340.0, "a long tap stops two ticks before the next hit");
-        const TapWindow brief = PlanTap(1000.0, 0.0, 80.0, 60.0);
-        Check(brief.fromMs == 1000.0 && brief.untilMs == 1080.0, "a short tap keeps its duration");
-        const TapWindow late = PlanTap(1000.0, 150.0, 300.0, 450.0);
+        const TapWindow brief = PlanTap(1000.0, 60.0);
+        Check(brief.fromMs == 1000.0 && brief.untilMs == 1300.0, "a tap lasts 300 ms at most");
+        const TapWindow capped = PlanTap(1000.0, 200.0);
+        Check(capped.untilMs == 1200.0, "a tap stops two ticks before the next hit");
+        const TapWindow late = PlanTap(1000.0, 450.0);
         Check(late.fromMs == 1000.0 && late.untilMs == 1000.0, "with a huge latency the tap starts at once");
     }
 
@@ -370,10 +404,12 @@ int main() {
         GoldenCodeV4StillDecodes();
         OldHitSyncKeyFollowsSpikes();
         SettingsSurviveTheConfig();
+        OldSettingsMoveToTheNewOnes();
         RemovingAnotherProfileKeepsLiveSettings();
         LatencyPrefersMeasuredHits();
         HitResetLandsEveryReset();
         HitResetWaitsForTheNextHit();
+        SpikesClickAboveTheMax();
         TapEndsBeforeTheNextHit();
         OldConfigMovesOnce();
         VersionsCompare();

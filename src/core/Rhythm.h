@@ -7,19 +7,9 @@
 #include "core/State.h"
 
 struct SpikeConfig {
-    bool   enabled         = false;
-    double minCps          = 0.0;
-    double maxCps          = 0.0;
-    double minHoldMs       = 200.0;
-    double maxHoldMs       = 400.0;
-    double rampMs          = 0.0;
-    double minEveryMs      = 1000.0;
-    double maxEveryMs      = 3000.0;
-    double cooldownMs      = 400.0;
-    bool   random          = true;
-    bool   randomOnPlayers = true;
-    bool   opener          = true;
-    bool   counter         = true;
+    bool   enabled = false;
+    double minCps  = 0.0;
+    double maxCps  = 0.0;
 };
 
 struct RhythmParams {
@@ -48,23 +38,18 @@ public:
 private:
     struct Burst {
         double startMs;
-        double rampMs;
-        double holdMs;
-
-        double EndMs() const;
-        double Level(double timeMs) const;
+        double endMs;
     };
 
     struct CombatEvents {
         bool targetHurt    = false;
         bool targetChanged = false;
-        bool selfHurt      = false;
         bool reachedPlayer = false;
     };
 
     CombatEvents TrackCombat(const CombatView& combat, double nowMs);
-    bool         TryStart(const SpikeConfig& c, double nowMs, std::mt19937& rng);
-    void         PickRandomDue(const SpikeConfig& c, std::mt19937& rng);
+    void         TryStart(double nowMs, std::mt19937& rng);
+    void         PickRandomDue(std::mt19937& rng);
     void         Clear();
 
     std::optional<Burst> burst_;

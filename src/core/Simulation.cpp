@@ -6,23 +6,14 @@
 namespace {
     constexpr double kTickMs            = 50.0;
     constexpr double kInvulnerableMs    = 500.0;
-    constexpr double kMinSelfHurtGapMs  = 900.0;
-    constexpr double kMaxSelfHurtGapMs  = 1700.0;
     constexpr int    kSimulatedTargetId = 1;
     constexpr double kSimulationStepMs  = 1.0;
-
-    double Uniform(double lo, double hi, std::mt19937& rng) {
-        return std::uniform_real_distribution<double>(lo, std::max(lo, hi))(rng);
-    }
 }
 
-FightSimulator::FightSimulator(double latencyMs, uint32_t seed) : latencyMs_(latencyMs), rng_(seed) {}
+FightSimulator::FightSimulator(double latencyMs) : latencyMs_(latencyMs) {}
 
 void FightSimulator::Update(double nowMs, CombatView& combat) {
-    if (startMs_ < 0.0) {
-        startMs_        = nowMs;
-        nextSelfHurtMs_ = nowMs + Uniform(kMinSelfHurtGapMs, kMaxSelfHurtGapMs, rng_);
-    }
+    if (startMs_ < 0.0) startMs_ = nowMs;
 
     std::erase_if(pending_, [&](const PendingHurt& hurt) {
         if (hurt.seenAtMs > nowMs) return false;
@@ -31,18 +22,10 @@ void FightSimulator::Update(double nowMs, CombatView& combat) {
         return true;
     });
 
-    if (nowMs >= nextSelfHurtMs_) {
-        ++selfHurts_;
-        selfHurtAtMs_   = nextSelfHurtMs_;
-        nextSelfHurtMs_ = nowMs + Uniform(kMinSelfHurtGapMs, kMaxSelfHurtGapMs, rng_);
-    }
-
     combat.onPlayer       = true;
     combat.targetId       = kSimulatedTargetId;
     combat.targetHurts    = targetHurts_;
     combat.targetHurtAtMs = targetHurtAtMs_;
-    combat.selfHurts      = selfHurts_;
-    combat.selfHurtAtMs   = selfHurtAtMs_;
 }
 
 bool FightSimulator::OnClick(double nowMs) {
@@ -61,7 +44,7 @@ SimulatedFight SimulateFight(const RhythmParams& p, double latencyMs, double kno
     SimulatedFight result;
     std::mt19937   rng{seed};
     Rhythm         rhythm;
-    FightSimulator target(latencyMs, seed + 1);
+    FightSimulator target(latencyMs);
     CombatView     combat;
     double         next     = -1.0;
     bool           gapSpike = false;

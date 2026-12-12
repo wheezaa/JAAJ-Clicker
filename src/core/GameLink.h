@@ -23,7 +23,7 @@ namespace gamelink {
     void   Stop();
     Status GetStatus();
     void   RequestTap(double fromMs, double untilMs, double rangeBlocks);
-    void   ArmJumpReset(double chancePercent);
+    void   ArmJumpReset(bool armed);
     void   ArmStrikeBack(bool armed);
 
     std::optional<GameState> LiveState(const platform::GameWindow& minecraft);

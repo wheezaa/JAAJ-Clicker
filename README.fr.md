@@ -13,7 +13,7 @@ Un autoclicker pour le PvP en Minecraft 1.7.10 et 1.8.9, sur Windows, Linux et m
 Un seul programme, rien à installer, aucun mod, n'importe quel launcher.
 
 <p align="center">
-  <img src="assets/screenshots/clicker-fr.png" alt="Les cartes Clic gauche et Clic droit, chacune avec sa plage de CPS, un résumé Combat et les filtres d'objets" width="560">
+  <img src="assets/screenshots/clicker-fr.png" alt="Les cartes Clic gauche et Clic droit, chacune avec sa plage de CPS, au-dessus de la carte Combat avec Hit reset, W-tap, Jump reset et Spikes" width="560">
 </p>
 
 ## Démarrer
@@ -33,35 +33,19 @@ Chaque bouton de la souris a sa plage de CPS, avec une décimale (20,5 marche). 
 
 Le No Hit Delay est toujours actif : en 1.8, un clic raté bloque le suivant pendant une demi-seconde, et le clicker annule cette attente.
 
-Le Reset de sprint (dans l'onglet Combat, nécessite la connexion au jeu) fait un W-tap pour toi après chaque coup qui touche : il relâche avancer, pour que ton coup suivant fasse plus de recul. Tu règles le délai après le coup, la durée (Auto te rend la touche dès que le joueur est assez loin, pour garder ta portée) et la fréquence. Il relâche toujours assez longtemps pour que le sprint compte à nouveau, et il relance le sprint pour toi.
-
-Le Jump reset (aussi dans Combat) saute au tick où tu prends un coup, quand tu sprintes vers le joueur que tu vises. Le saut en sprint te pousse vers l'avant et annule une partie du knockback : tu restes près de lui et tu peux retaper en premier. Une probabilité permet d'en sauter certains.
-
-La Riposte (aussi dans Combat) clique à 20 CPS un instant à chaque coup que tu prends, tant que tu vises le joueur. En sprint, chaque clic qui l'atteint te freine, donc il réduit aussi le knockback que tu viens de prendre. Le reste du temps, tu gardes ta propre plage.
-
 Pour taper une valeur exacte, clique sur le nombre à côté d'un slider.
 
-## Le Hit reset
+## Le combat
 
-En 1.8, un joueur que tu touches ne peut plus prendre de dégâts pendant 10 ticks, soit 500 ms. Le Hit reset (dans l'onglet Combat, nécessite la connexion au jeu) clique à 20 CPS ou plus pile quand ce temps se termine et jusqu'à ce que ton coup suivant passe, pour que tu tapes en premier.
+Ces quatre options sont dans la carte Combat et ont besoin de la connexion au jeu. Le Hit reset est actif dès le départ, tu actives les autres quand tu veux.
 
-Il vise avec ta latence : ton ping de la liste Tab au début, puis celle mesurée sur tes coups, au bout de trois. Rien à régler : la fenêtre démarre un peu en avance, donc un ping faux de quelques dizaines de ms ne change rien.
+En 1.8, un joueur que tu touches ne peut plus prendre de dégâts pendant 10 ticks, soit 500 ms. Le Hit reset clique à 20 CPS ou plus pile quand ce temps se termine et jusqu'à ton hit suivant, pour que tu tapes en premier. Il fait pareil un instant quand tu prends un hit en visant un joueur : en sprint, chaque clic qui l'atteint réduit le KB que tu viens de prendre. Il dépasse ta plage de CPS, donc coupe-le sur un serveur qui limite les CPS en dessous de 20. Il vise avec ta latence, mesurée sur tes propres hits : rien à régler.
 
-<p align="center">
-  <img src="assets/screenshots/spikes-fr.png" alt="La page Combat : le Hit reset, puis le Reset de sprint et le Jump reset" width="560">
-</p>
+Le W-tap relance ton sprint après chaque hit. Le serveur ne compte le KB de ton sprint qu'une fois, donc un deuxième hit dans la même course pousse moins. Le clicker relâche avancer jusqu'à ce que ton sprint soit coupé, te rend la touche dès que le joueur est assez loin, et relance le sprint pour toi. Garde juste avancer maintenu.
 
-## Les Spikes
+Le Jump reset saute au tick où tu prends un hit, quand tu sprintes vers le joueur que tu vises. Le saut te pousse vers lui : tu prends moins de KB et tu restes près.
 
-Les Spikes sont de courtes rafales de clics gauches plus rapides, placées là où elles comptent. Léger, Combo et Agressif sont prêts à l'emploi.
-
-Une rafale peut partir :
-
-- au hasard toutes les quelques secondes, ou seulement quand tu vises un joueur (Aléatoire)
-- quand ton viseur arrive sur un joueur (Ouverture)
-- juste après avoir pris un coup (Riposte)
-
-Réglages fins règle la hauteur, la durée, la montée, la fréquence et la pause des rafales.
+Les Spikes sont de courtes rafales au-dessus de ta plage de CPS. Tu choisis combien de CPS elles ajoutent à ton max : à 12 CPS, +5–7 donne des rafales de 17 à 19. Une rafale part quand ton viseur arrive sur un joueur, puis toutes les 1 à 3 secondes tant que tu restes dessus.
 
 ## Objets et menus
 
@@ -69,7 +53,7 @@ Le clicker lit ce que tu tiens en main et l'écran ouvert, grâce à une petite 
 
 Choisis des objets sur une colonne et elle ne clique qu'avec l'un d'eux en main : épées, haches ou main vide à gauche, blocs, canne à pêche ou projectiles à droite. Avec une canne à pêche, le clic droit tourne à 4 CPS : un lancer et un retour toutes les 500 ms. Le clic droit ne part jamais avec un arc, de la nourriture, une potion, un seau ou une ender pearl en main, donc rien n'est gaspillé.
 
-Dans les inventaires et les coffres, le clic gauche peut continuer à sa propre vitesse (Inventaire). Dans le chat et le menu pause, il s'arrête toujours. Avec Casser les blocs, viser un bloc maintient le clic pour que tu mines normalement. Le Jitter ajoute de petits mouvements de visée aléatoires pendant les clics. Ces trois-là sont sous Plus, dans la carte du clic gauche.
+Avec Break blocks (actif dès le départ), viser un bloc maintient le clic, donc tu mines normalement. Inventaire laisse le clic gauche continuer dans les inventaires et les coffres, aux mêmes CPS. Dans le chat et le menu pause, il s'arrête toujours. Le Jitter ajoute de petits mouvements de visée aléatoires pendant les clics. Ces trois-là sont sous Plus, dans la carte du clic gauche, avec les objets du clic gauche.
 
 ## Arène et profils
 
@@ -77,7 +61,7 @@ Dans les inventaires et les coffres, le clic gauche peut continuer à sa propre 
   <img src="assets/screenshots/arena-fr.png" alt="La page Arène : le graphique d'un test de clic avec rafales et coups, à côté des stats de combat" width="560">
 </p>
 
-Maintiens un bouton sur le test de clic pour voir tes clics contre un joueur simulé : la courbe de CPS, les rafales en orange, les coups en vert. Les Stats de combat comptent tes vrais combats dans Minecraft : coups, précision, temps entre deux coups, meilleur combo et latence.
+Maintiens un bouton sur le test de clic pour voir tes clics contre un joueur simulé : la courbe de CPS, les rafales en orange, les hits en vert. Les Stats de combat comptent tes vrais combats dans Minecraft : hits, précision, temps entre deux hits, meilleur combo et latence.
 
 Un profil garde tous tes réglages de clic sous un nom. Change de profil depuis le menu du haut ou avec une touche. Partager te donne un code, et ton pote le colle dans Importer pour avoir les mêmes réglages. Une touche active ou coupe chaque clic, une autre passe au profil suivant. L'appli est en français et en anglais.
 
