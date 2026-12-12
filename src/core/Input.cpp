@@ -91,7 +91,8 @@ namespace input {
         }
 
         if (vk != state::leftKey && vk != state::rightKey && vk != state::profileKey) return;
-        if (IsMinecraftMenuOpen()) return;
+        const platform::GameWindow game = platform::ForegroundGame();
+        if (!game || !ObserveGame(game).inGame) return;
 
         if (vk == state::leftKey) ToggleColumn(true);
         if (vk == state::rightKey) ToggleColumn(false);

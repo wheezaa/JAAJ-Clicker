@@ -1,9 +1,10 @@
 #include "core/Profiles.h"
 
 #include <algorithm>
-#include <cctype>
 #include <mutex>
 #include <string>
+
+#include "config/Ini.h"
 
 namespace {
     std::mutex                     g_mutex;
@@ -13,16 +14,10 @@ namespace {
 
     bool IsValid(int index) { return index >= 0 && index < static_cast<int>(g_profiles.size()); }
 
-    bool SameName(const std::string& a, const std::string& b) {
-        return std::ranges::equal(a, b, [](char x, char y) {
-            return std::tolower(static_cast<unsigned char>(x)) == std::tolower(static_cast<unsigned char>(y));
-        });
-    }
-
     profiles::NameError CheckName(const std::string& name, int except) {
         if (name.empty()) return profiles::NameError::Empty;
         for (int i = 0; i < static_cast<int>(g_profiles.size()); ++i)
-            if (i != except && SameName(g_profiles[i].name, name)) return profiles::NameError::Taken;
+            if (i != except && config::SameName(g_profiles[i].name, name)) return profiles::NameError::Taken;
         return profiles::NameError::None;
     }
 
@@ -32,7 +27,8 @@ namespace {
 
     std::string UniqueNameLocked(const std::string& base) {
         const auto taken = [](const std::string& name) {
-            return std::ranges::any_of(g_profiles, [&](const profiles::Profile& p) { return SameName(p.name, name); });
+            return std::ranges::any_of(g_profiles,
+                                       [&](const profiles::Profile& p) { return config::SameName(p.name, name); });
         };
         if (!taken(base)) return base;
         for (int i = 2;; ++i) {
@@ -122,10 +118,11 @@ namespace profiles {
     void Remove(int index) {
         const std::lock_guard lock(g_mutex);
         if (!IsValid(index)) return;
+        const bool wasActive = g_active == index;
         g_profiles.erase(g_profiles.begin() + index);
         ++g_revision;
         if (g_active > index) --g_active;
-        if (g_active != index) return;
+        if (!wasActive) return;
 
         g_active = kNone;
         if (!g_profiles.empty()) SwitchTo(std::min(index, static_cast<int>(g_profiles.size()) - 1));

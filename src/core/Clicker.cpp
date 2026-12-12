@@ -18,6 +18,7 @@ namespace {
     constexpr double kSliceMs       = 5.0;
     constexpr double kResumeGraceMs = 250.0;
     constexpr double kCpsWindowMs   = 1000.0;
+    constexpr float  kRodCps        = 4.0f;
 }
 
 void Clicker::Start() {
@@ -60,8 +61,8 @@ std::optional<RhythmParams> Clicker::PlanClicks(const Settings& s, const GameVie
     if (testing) return ColumnParams(s, IsLeft());
     if (!ShouldClick(s, view)) return std::nullopt;
 
-    if (IsLeft() && !view.inGame) return RangeParams(s.inventoryMinCps, s.inventoryMaxCps);
-    if (!IsLeft() && items::IsFishingRod(view.heldItemId)) return RangeParams(s.rodMinCps, s.rodMaxCps);
+    if (IsLeft() && !view.inGame) return RangeParams(s.leftMinCps, s.leftMaxCps);
+    if (!IsLeft() && items::IsFishingRod(view.heldItemId)) return RangeParams(kRodCps, kRodCps);
     return ColumnParams(s, IsLeft());
 }
 
@@ -128,23 +129,24 @@ Clicker::Loop::Frame Clicker::Loop::Observe() {
     if (!frame.testing)
         simulator_.reset();
     else if (!simulator_)
-        simulator_.emplace(latency, rng_());
+        simulator_.emplace(latency);
 
-    if (!frame.testing) frame.game = GetMinecraftWindow();
+    if (!frame.testing) frame.game = platform::ForegroundGame();
     if (frame.game) frame.view = ObserveGame(frame.game);
     frame.combat = frame.view.combat;
     if (simulator_)
         simulator_->Update(NowMs(), frame.combat);
     else if (tracker_)
-        tracker_->Observe(frame.combat, NowMs(), frame.settings.latencySource);
+        tracker_->Observe(frame.combat, NowMs());
 
     if (frame.testing || frame.game) frame.plan = clicker_.PlanClicks(frame.settings, frame.view, frame.testing);
     const RhythmParams params = frame.plan ? *frame.plan : ColumnParams(frame.settings, clicker_.IsLeft());
     rhythm_.Observe(params, frame.combat, NowMs(), latency, frame.plan.has_value(), rng_);
     if (sprintReset_) {
         const bool fighting = frame.plan.has_value() && !frame.testing && frame.view.live && frame.view.inGame;
-        sprintReset_->Observe(frame.settings, frame.view, fighting, rng_);
-        gamelink::ArmJumpReset(fighting && frame.settings.jumpReset ? frame.settings.jumpChance : 0.0);
+        sprintReset_->Observe(frame.settings, frame.view, fighting, latency);
+        gamelink::ArmJumpReset(fighting && frame.settings.jumpReset);
+        gamelink::ArmStrikeBack(fighting && frame.settings.hitReset);
     }
     return frame;
 }

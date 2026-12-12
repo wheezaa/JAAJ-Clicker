@@ -10,7 +10,7 @@ public:
     FightTracker();
 
     double LatencyMs() const;
-    void   Observe(const CombatView& combat, double nowMs, LatencySource source);
+    void   Observe(const CombatView& combat, double nowMs);
     void   OnClick(const CombatView& combat, double nowMs);
 
 private:
@@ -22,14 +22,10 @@ private:
 
     FightStats         stats_;
     std::deque<double> samples_;
-    bool               synced_              = false;
-    int                targetId_            = -1;
-    uint32_t           targetHurts_         = 0;
-    uint32_t           selfHurts_           = 0;
+    HurtWatch          hurts_;
     double             lastClickOnTargetMs_ = -1e9;
     double             lastHitMs_           = -1e9;
     double             lastTargetHurtMs_    = -1e9;
     double             freshClickMs_        = -1.0;
     double             pingMs_              = 0.0;
-    LatencySource      source_              = LatencySource::Auto;
 };

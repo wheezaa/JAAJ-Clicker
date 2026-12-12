@@ -6,7 +6,7 @@
 
 namespace gamelink {
     enum class Status : uint32_t { Idle, Waiting, Active, Unsupported, InjectFailed };
-    enum class Tap : uint32_t { None, ReleaseForward, StepBack, Block };
+    enum class Tap : uint32_t { None, ReleaseForward };
 
     inline constexpr size_t kRetiredNoticeSize = 128;
 
@@ -41,6 +41,7 @@ namespace gamelink {
         std::atomic<uint32_t> tap;
         std::atomic<uint32_t> tapRangeMm;
         std::atomic<uint32_t> jumpResetPermille;
+        std::atomic<uint32_t> strikeBack;
     };
     static_assert(std::atomic<uint32_t>::is_always_lock_free && std::atomic<uint64_t>::is_always_lock_free);
 
