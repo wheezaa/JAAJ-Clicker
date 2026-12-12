@@ -6,8 +6,6 @@
 #include <wrl/client.h>
 
 #include <cmath>
-#include <cstdint>
-#include <optional>
 
 #include "imgui.h"
 #include "imgui_impl_dx11.h"
@@ -23,7 +21,6 @@
 #include "platform/Platform.h"
 #include "resource.h"
 #include "ui/Gui.h"
-#include "ui/Logo.h"
 #include "ui/Theme.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM, LPARAM);
@@ -37,15 +34,14 @@ namespace {
 
     using Microsoft::WRL::ComPtr;
 
-    ComPtr<ID3D11Device>             g_device;
-    ComPtr<ID3D11DeviceContext>      g_context;
-    ComPtr<IDXGISwapChain>           g_swapChain;
-    ComPtr<ID3D11RenderTargetView>   g_rtv;
-    ComPtr<ID3D11ShaderResourceView> g_logo;
-    HWND                             g_window   = nullptr;
-    UINT                             g_resizeW  = 0;
-    UINT                             g_resizeH  = 0;
-    bool                             g_occluded = false;
+    ComPtr<ID3D11Device>           g_device;
+    ComPtr<ID3D11DeviceContext>    g_context;
+    ComPtr<IDXGISwapChain>         g_swapChain;
+    ComPtr<ID3D11RenderTargetView> g_rtv;
+    HWND                           g_window   = nullptr;
+    UINT                           g_resizeW  = 0;
+    UINT                           g_resizeH  = 0;
+    bool                           g_occluded = false;
 
     void CreateRenderTarget() {
         ComPtr<ID3D11Texture2D> back;
@@ -80,42 +76,11 @@ namespace {
         return true;
     }
 
-    float LoadLogo() {
-        const std::optional<logo::Image> image = logo::Decode();
-        if (!image) return 1.0f;
-
-        D3D11_TEXTURE2D_DESC desc{};
-        desc.Width            = static_cast<UINT>(image->width);
-        desc.Height           = static_cast<UINT>(image->height);
-        desc.MipLevels        = 0;
-        desc.ArraySize        = 1;
-        desc.Format           = DXGI_FORMAT_R8G8B8A8_UNORM;
-        desc.SampleDesc.Count = 1;
-        desc.Usage            = D3D11_USAGE_DEFAULT;
-        desc.BindFlags        = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
-        desc.MiscFlags        = D3D11_RESOURCE_MISC_GENERATE_MIPS;
-
-        ComPtr<ID3D11Texture2D> texture;
-        if (FAILED(g_device->CreateTexture2D(&desc, nullptr, texture.GetAddressOf()))) return 1.0f;
-        g_context->UpdateSubresource(texture.Get(), 0, nullptr, image->rgba.data(), static_cast<UINT>(image->width * 4),
-                                     0);
-
-        D3D11_SHADER_RESOURCE_VIEW_DESC view{};
-        view.Format              = desc.Format;
-        view.ViewDimension       = D3D11_SRV_DIMENSION_TEXTURE2D;
-        view.Texture2D.MipLevels = static_cast<UINT>(-1);
-        if (FAILED(g_device->CreateShaderResourceView(texture.Get(), &view, g_logo.ReleaseAndGetAddressOf())))
-            return 1.0f;
-        g_context->GenerateMips(g_logo.Get());
-        return static_cast<float>(image->width) / static_cast<float>(image->height);
-    }
-
     void RequestClose() { PostMessageW(g_window, WM_CLOSE, 0, 0); }
 
     void MinimizeWindow() { ShowWindow(g_window, SW_MINIMIZE); }
 
     void CleanupDevice() {
-        g_logo.Reset();
         CleanupRenderTarget();
         g_swapChain.Reset();
         g_context.Reset();
@@ -157,9 +122,10 @@ namespace {
     void StyleFrame(HWND hwnd) {
         const BOOL dark = TRUE;
         DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark));
-        const DWM_WINDOW_CORNER_PREFERENCE corners = DWMWCP_ROUND;
+        const DWM_WINDOW_CORNER_PREFERENCE corners = DWMWCP_DONOTROUND;
         DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &corners, sizeof(corners));
-        const COLORREF border = RGB(30, 33, 43);
+        const ImU32    edge   = ImGui::ColorConvertFloat4ToU32(theme::kRaised);
+        const COLORREF border = edge & 0xFFFFFF;
         DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &border, sizeof(border));
         const MARGINS shadow{0, 0, 1, 0};
         DwmExtendFrameIntoClientArea(hwnd, &shadow);
@@ -207,10 +173,8 @@ namespace {
         ImGui_ImplWin32_Init(hwnd);
         ImGui_ImplDX11_Init(g_device.Get(), g_context.Get());
         gui::Host host;
-        host.close      = RequestClose;
-        host.minimize   = MinimizeWindow;
-        host.logoAspect = LoadLogo();
-        if (g_logo) host.logo = static_cast<ImTextureID>(reinterpret_cast<uintptr_t>(g_logo.Get()));
+        host.close    = RequestClose;
+        host.minimize = MinimizeWindow;
         gui::Init(host, scale, fonts);
     }
 

@@ -26,10 +26,8 @@ namespace strings {
 
         const char* leftClick       = "";
         const char* rightClick      = "";
-        const char* range           = "";
         const char* items           = "";
-        const char* onlyThese       = "";
-        const char* anyItem         = "";
+        const char* allItems        = "";
         const char* swords          = "";
         const char* axes            = "";
         const char* hand            = "";
@@ -37,6 +35,10 @@ namespace strings {
         const char* rod             = "";
         const char* projectiles     = "";
         const char* more            = "";
+        const char* leftSettings    = "";
+        const char* extrasOn        = "";
+        const char* extrasMany      = "";
+        const char* extrasNone      = "";
         const char* fewer           = "";
         const char* jitter          = "";
         const char* jitterHint      = "";
@@ -47,6 +49,7 @@ namespace strings {
         const char* wTap            = "";
         const char* wTapHint        = "";
         const char* combat          = "";
+        const char* combatHint      = "";
         const char* jumpReset       = "";
         const char* jumpResetHint   = "";
         const char* needsLink       = "";
@@ -54,7 +57,6 @@ namespace strings {
         const char* clicking        = "";
         const char* holdLeft        = "";
         const char* holdRight       = "";
-        const char* filterNoLink    = "";
         const char* filterBlocks    = "";
         const char* clickToType     = "";
         const char* pressShort      = "";
@@ -73,6 +75,7 @@ namespace strings {
         const char* clickTest          = "";
         const char* clickTestIntro     = "";
         const char* holdHere           = "";
+        const char* holdHint           = "";
         const char* avgCps             = "";
         const char* clicks             = "";
         const char* inBursts           = "";
@@ -117,13 +120,10 @@ namespace strings {
         const char* keyLeft          = "";
         const char* keyRight         = "";
         const char* keyProfile       = "";
-        const char* pressKey         = "";
-        const char* none             = "";
+        const char* noKey            = "";
         const char* keyTaken         = "";
         const char* language         = "";
-        const char* saving           = "";
         const char* autoSaveHint     = "";
-        const char* configFolder     = "";
         const char* openFolder       = "";
         const char* updateBadge      = "";
         const char* updateRestart    = "";
@@ -137,7 +137,6 @@ namespace strings {
         const char* updateRetry      = "";
         const char* updateRestarting = "";
         const char* updates          = "";
-        const char* checkUpdates     = "";
         const char* checkUpdatesHint = "";
         const char* versionStatus    = "";
         const char* versionOnly      = "";

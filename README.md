@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.png" alt="JAAJ Clicker" width="280">
+  <img src="assets/logo.png" alt="JAAJ Clicker" width="275">
 </p>
 
 <p align="center"><b>English</b> · <a href="README.fr.md">Français</a></p>
@@ -13,7 +13,7 @@ An autoclicker for Minecraft 1.7.10 and 1.8.9 PvP, on Windows, Linux and macOS. 
 One program, nothing to install, no mod, any launcher.
 
 <p align="center">
-  <img src="assets/screenshots/clicker-en.png" alt="Left click and right click cards, each with its CPS range, above the Combat card with Hit reset, W-tap, Jump reset and Spikes" width="560">
+  <img src="assets/screenshots/clicker-en.png" alt="Left click and right click cards, each with its CPS range, above the four combat slots: Hit reset, W-tap, Jump reset and Spikes" width="560">
 </p>
 
 ## Start
@@ -33,11 +33,11 @@ Each mouse button has its own CPS range, with one decimal (20.5 works). Every cl
 
 No Hit Delay is always on: in 1.8 a missed click blocks the next one for half a second, and the clicker cancels that wait.
 
-To type an exact value, click the number next to a slider.
+To type an exact value, click the big digits above the bar.
 
 ## Combat
 
-These four are in the Combat card and need the game link. Hit reset is on from the start, you turn on the others when you want them.
+These four are the slots at the bottom of the Clicker page and need the game link. Hover a slot to see what it does, click it to turn it on or off. Hit reset is on from the start, you turn on the others when you want them.
 
 In 1.8, a player you hit can't take damage again for 10 ticks, 500 ms. Hit reset clicks at 20 CPS or more right when that time ends and until your next hit lands, so you hit first. It does the same for a moment when you get hit while you aim at a player: if you sprint, every click that reaches them cuts the KB you just took. It goes above your CPS range, so turn it off on a server that caps CPS below 20. It aims with your latency, measured on your own hits: nothing to set.
 
@@ -53,15 +53,15 @@ The clicker reads what you hold and which screen is open, through a small librar
 
 Pick items on a column and it only clicks with one of them in hand: swords, axes or empty hand on the left, blocks, fishing rod or projectiles on the right. With a fishing rod, right click runs at 4 CPS: one cast and one pull every 500 ms. Right click never fires with a bow, food, a potion, a bucket or an ender pearl in hand, so nothing gets wasted.
 
-With Break blocks on (it is from the start), aiming at a block holds the click, so you mine normally. Inventory keeps left click going in inventories and chests, at the same CPS. In the chat and the pause menu, it always stops. Jitter adds small random aim moves while you click. These three are under More, in the left click card, with the left click items.
+With Break blocks on (it is from the start), aiming at a block holds the click, so you mine normally. Inventory keeps left click going in inventories and chests, at the same CPS. In the chat and the pause menu, it always stops. Jitter adds small random aim moves while you click. These three are under More settings, in the left click card, with the left click items.
 
 ## Arena and profiles
 
 <p align="center">
-  <img src="assets/screenshots/arena-en.png" alt="Arena page: a click test graph with bursts and hits, next to the fight stats" width="560">
+  <img src="assets/screenshots/arena-en.png" alt="Arena page: one bar per click and one heart per hit, next to the fight stats" width="560">
 </p>
 
-Hold a button on the click test to see your clicks against a simulated player: CPS line, bursts in orange, hits in green. Fight stats count your real fights in Minecraft: hits, hit rate, time between hits, best combo and latency.
+Hold a button on the click test to see your clicks against a simulated player: one bar per click, bursts in white, one heart per hit. Fight stats count your real fights in Minecraft: hits, hit rate, time between hits, best combo and latency.
 
 A profile keeps all your click settings under a name. Switch from the menu at the top or with a key. Share gives you a code, and a friend pastes it in Import to get the same settings. One key turns each click on or off, another moves to the next profile. The app is in English and French.
 
@@ -70,8 +70,8 @@ A profile keeps all your click settings under a name. Switch from the menu at th
 **My antivirus flags it.**
 The clicker loads a small library into the game, and some antiviruses don't like that.
 
-**The dot at the top isn't green.**
-The clicker needs Minecraft 1.7.10 or 1.8.9 with 64-bit Java. Click the dot to see what's missing. On Linux, a launcher installed as a Flatpak or a Snap keeps the game in a sandbox the clicker can't reach.
+**It doesn't say "Game linked".**
+The clicker needs Minecraft 1.7.10 or 1.8.9 with 64-bit Java. Click the link status, at the top right, to see what's missing. On Linux, a launcher installed as a Flatpak or a Snap keeps the game in a sandbox the clicker can't reach.
 
 **How do I update?**
 When a new version is out, an "Update" button shows up at the top. Click it, then Update: the clicker downloads the new version, checks it and restarts on its own, and your settings stay. Restart Minecraft afterwards. If you're on 3.0.0 or older, download the new version here once by hand.
@@ -130,8 +130,7 @@ The code and the logos (`assets/`, except `assets/fonts/`) are original work by 
 Third-party code in `external/` keeps its own license:
 
 - [Dear ImGui](https://github.com/ocornut/imgui): MIT
-- [stb_image](https://github.com/nothings/stb): MIT or public domain
 - [SDL3](https://github.com/libsdl-org/SDL), used on Linux and macOS: zlib
 - JNI headers from OpenJDK 8: GPLv2 with the Classpath exception
 
-The [Nunito](https://github.com/googlefonts/nunito) font in `assets/fonts/` is under the SIL Open Font License 1.1 (`assets/fonts/OFL.txt`).
+The [Rubik](https://github.com/googlefonts/rubik) (`OFL-Rubik.txt`) and [Jersey 10](https://github.com/scfried/soft-type-jersey) (`OFL-Jersey10.txt`) fonts in `assets/fonts/` are under the SIL Open Font License 1.1.

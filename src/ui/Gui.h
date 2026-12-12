@@ -4,10 +4,8 @@
 
 namespace gui {
     struct Host {
-        void (*close)()        = nullptr;
-        void (*minimize)()     = nullptr;
-        ImTextureID logo       = ImTextureID_Invalid;
-        float       logoAspect = 1.0f;
+        void (*close)()    = nullptr;
+        void (*minimize)() = nullptr;
     };
 
     void Init(const Host& host, float dpiScale, const theme::Fonts& fonts);

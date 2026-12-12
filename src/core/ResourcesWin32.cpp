@@ -16,8 +16,8 @@ namespace {
 }
 
 namespace resources {
-    Bytes Logo() { return Load(IDR_LOGO); }
+    Bytes FontRegular() { return Load(IDR_FONT_REGULAR); }
     Bytes FontMedium() { return Load(IDR_FONT_MEDIUM); }
-    Bytes FontSemibold() { return Load(IDR_FONT_SEMIBOLD); }
+    Bytes FontPixel() { return Load(IDR_FONT_PIXEL); }
     Bytes Payload() { return Load(IDR_PAYLOAD); }
 }

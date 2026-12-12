@@ -59,7 +59,6 @@ set(APP_SOURCES
     src/ui/Theme.cpp
     src/ui/Strings.cpp
     src/ui/Gui.cpp
-    src/ui/Logo.cpp
 )
 
 enable_testing()
@@ -118,7 +117,6 @@ if(WIN32)
         ${CMAKE_SOURCE_DIR}/assets
         ${PAYLOAD_DIR}
     )
-    target_include_directories(JAAJClicker SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/external)
     add_dependencies(JAAJClicker JAAJPayload)
     target_compile_definitions(JAAJClicker PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
     target_compile_options(JAAJClicker PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/utf-8 /W4 /permissive- /guard:cf>)
@@ -192,24 +190,26 @@ endif()
 
 set(EMBEDDED_SOURCE ${CMAKE_BINARY_DIR}/generated/Embedded.cpp)
 set(EMBEDDED_FILES
-    ${CMAKE_SOURCE_DIR}/assets/logo.png
-    ${CMAKE_SOURCE_DIR}/assets/fonts/Nunito-Medium.ttf
-    ${CMAKE_SOURCE_DIR}/assets/fonts/Nunito-SemiBold.ttf
+    ${CMAKE_SOURCE_DIR}/assets/fonts/Rubik-Regular.ttf
+    ${CMAKE_SOURCE_DIR}/assets/fonts/Rubik-Medium.ttf
+    ${CMAKE_SOURCE_DIR}/assets/fonts/Jersey10-Regular.ttf
 )
 add_custom_command(
     OUTPUT ${EMBEDDED_SOURCE}
     COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/generated
     COMMAND ${CMAKE_COMMAND}
         -DOUTPUT=${EMBEDDED_SOURCE}
-        "-DFILES=kLogo=${CMAKE_SOURCE_DIR}/assets/logo.png|kFontMedium=${CMAKE_SOURCE_DIR}/assets/fonts/Nunito-Medium.ttf|kFontSemibold=${CMAKE_SOURCE_DIR}/assets/fonts/Nunito-SemiBold.ttf|kPayload=$<TARGET_FILE:JAAJPayload>"
+        "-DFILES=kFontRegular=${CMAKE_SOURCE_DIR}/assets/fonts/Rubik-Regular.ttf|kFontMedium=${CMAKE_SOURCE_DIR}/assets/fonts/Rubik-Medium.ttf|kFontPixel=${CMAKE_SOURCE_DIR}/assets/fonts/Jersey10-Regular.ttf|kPayload=$<TARGET_FILE:JAAJPayload>"
         -P ${CMAKE_SOURCE_DIR}/cmake/Embed.cmake
     DEPENDS ${CMAKE_SOURCE_DIR}/cmake/Embed.cmake ${EMBEDDED_FILES} JAAJPayload
-    COMMENT "Embedding the logo, the fonts and the payload"
+    COMMENT "Embedding the fonts and the payload"
     VERBATIM
 )
 
 if(APPLE)
     set(PLATFORM_SOURCE src/platform/MacOS.mm)
+    set(APP_ICON ${CMAKE_SOURCE_DIR}/assets/logo.icns)
+    set_source_files_properties(${APP_ICON} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
 else()
     set(PLATFORM_SOURCE src/platform/Linux.cpp)
 endif()
@@ -221,9 +221,9 @@ add_executable(JAAJClicker
     src/core/InjectorPosix.cpp
     src/core/ResourcesEmbedded.cpp
     ${EMBEDDED_SOURCE}
+    ${APP_ICON}
 )
 target_include_directories(JAAJClicker PRIVATE ${CMAKE_SOURCE_DIR}/src)
-target_include_directories(JAAJClicker SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/external)
 target_compile_definitions(JAAJClicker PRIVATE JAAJ_VERSION="${PROJECT_VERSION}")
 target_compile_options(JAAJClicker PRIVATE $<$<COMPILE_LANGUAGE:CXX,OBJCXX>:${WARNINGS}>)
 target_link_libraries(JAAJClicker PRIVATE imgui SDL3::SDL3 Threads::Threads)
@@ -242,6 +242,7 @@ if(APPLE)
         MACOSX_BUNDLE ON
         MACOSX_BUNDLE_INFO_PLIST ${CMAKE_SOURCE_DIR}/cmake/Info.plist.in
         MACOSX_BUNDLE_BUNDLE_NAME "JAAJ Clicker"
+        MACOSX_BUNDLE_ICON_FILE logo.icns
         MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.wheezaa.JAAJClicker"
         MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION}
         MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}

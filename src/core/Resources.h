@@ -4,8 +4,8 @@
 namespace resources {
     using Bytes = std::span<const unsigned char>;
 
-    Bytes Logo();
+    Bytes FontRegular();
     Bytes FontMedium();
-    Bytes FontSemibold();
+    Bytes FontPixel();
     Bytes Payload();
 }

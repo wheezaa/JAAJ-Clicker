@@ -11,8 +11,10 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <iterator>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <system_error>
 
 #include "imgui.h"
@@ -28,7 +30,7 @@
 #include "core/Updater.h"
 #include "platform/Platform.h"
 #include "ui/Gui.h"
-#include "ui/Logo.h"
+#include "ui/Pixels.h"
 #include "ui/Strings.h"
 #include "ui/Theme.h"
 
@@ -37,8 +39,6 @@ namespace {
     constexpr const char* kAppIdentifier = "io.github.wheezaa.JAAJClicker";
     constexpr int         kClientWidth   = 760;
     constexpr int         kClientHeight  = 620;
-    constexpr int         kIconSize      = 128;
-    constexpr float       kLogoHeight    = 40.0f;
     constexpr Uint64      kMinFrameNs    = 4'000'000;
     constexpr Sint32      kIdleWaitMs    = 100;
 
@@ -106,28 +106,22 @@ namespace {
                                                                                          : SDL_HITTEST_NORMAL;
     }
 
-    void SetWindowIcon(const logo::Image& image) {
-        const logo::Image icon    = logo::Square(logo::Downscale(image, kIconSize));
-        SDL_Surface*      surface = SDL_CreateSurfaceFrom(icon.width, icon.height, SDL_PIXELFORMAT_RGBA32,
-                                                          const_cast<unsigned char*>(icon.rgba.data()), icon.width * 4);
+    void SetWindowIcon() {
+#if !defined(__APPLE__)
+        constexpr int kIconScale = 8;
+        const int     side       = static_cast<int>(std::size(pixels::kSymbol)) * kIconScale;
+        SDL_Surface*  surface    = SDL_CreateSurface(side, side, SDL_PIXELFORMAT_RGBA32);
         if (!surface) return;
+        for (int y = 0; y < side; ++y) {
+            const std::string_view row = pixels::kSymbol[y / kIconScale];
+            for (int x = 0; x < side; ++x) {
+                const ImVec4 color = pixels::Ink(row[x / kIconScale]);
+                SDL_WriteSurfacePixelFloat(surface, x, y, color.x, color.y, color.z, color.w);
+            }
+        }
         SDL_SetWindowIcon(g_window, surface);
         SDL_DestroySurface(surface);
-    }
-
-    SDL_Texture* CreateLogoTexture(SDL_Renderer* renderer, const logo::Image& image, float pixelHeight) {
-        const int         height = std::clamp(static_cast<int>(std::lround(pixelHeight)), 1, image.height);
-        const logo::Image small  = logo::Downscale(image, height);
-        SDL_Texture*      texture =
-            SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, small.width, small.height);
-        if (!texture) return nullptr;
-        SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
-        SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR);
-        if (!SDL_UpdateTexture(texture, nullptr, small.rgba.data(), small.width * 4)) {
-            SDL_DestroyTexture(texture);
-            return nullptr;
-        }
-        return texture;
+#endif
     }
 
     bool IsIdle() {
@@ -190,16 +184,9 @@ int main(int, char**) {
     ImGui_ImplSDLRenderer3_Init(renderer);
 
     gui::Host host;
-    host.close               = RequestClose;
-    host.minimize            = MinimizeWindow;
-    SDL_Texture* logoTexture = nullptr;
-    if (const std::optional<logo::Image> image = logo::Decode()) {
-        SetWindowIcon(*image);
-        const float density = std::max(SDL_GetWindowPixelDensity(g_window), 1.0f);
-        logoTexture         = CreateLogoTexture(renderer, *image, kLogoHeight * scale * density);
-        host.logoAspect     = static_cast<float>(image->width) / static_cast<float>(image->height);
-        if (logoTexture) host.logo = static_cast<ImTextureID>(reinterpret_cast<uintptr_t>(logoTexture));
-    }
+    host.close    = RequestClose;
+    host.minimize = MinimizeWindow;
+    SetWindowIcon();
     gui::Init(host, scale, fonts);
 
     SDL_ShowWindow(g_window);
@@ -256,7 +243,6 @@ int main(int, char**) {
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
-    if (logoTexture) SDL_DestroyTexture(logoTexture);
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(g_window);
     SDL_Quit();

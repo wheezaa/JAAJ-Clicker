@@ -1,11 +1,11 @@
 #include <winres.h>
 #include "resource.h"
 
-IDI_APP           ICON    "logo.ico"
-IDR_LOGO          RCDATA  "logo.png"
-IDR_PAYLOAD       RCDATA  "JAAJPayload.dll"
-IDR_FONT_MEDIUM   RCDATA  "fonts/Nunito-Medium.ttf"
-IDR_FONT_SEMIBOLD RCDATA  "fonts/Nunito-SemiBold.ttf"
+IDI_APP          ICON    "logo.ico"
+IDR_PAYLOAD      RCDATA  "JAAJPayload.dll"
+IDR_FONT_REGULAR RCDATA  "fonts/Rubik-Regular.ttf"
+IDR_FONT_MEDIUM  RCDATA  "fonts/Rubik-Medium.ttf"
+IDR_FONT_PIXEL   RCDATA  "fonts/Jersey10-Regular.ttf"
 
 VS_VERSION_INFO VERSIONINFO
  FILEVERSION     4,2,0,0

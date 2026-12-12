@@ -3,19 +3,19 @@
 #include <cstddef>
 
 namespace embedded {
-    extern const unsigned char kLogo[];
-    extern const std::size_t   kLogoSize;
+    extern const unsigned char kFontRegular[];
+    extern const std::size_t   kFontRegularSize;
     extern const unsigned char kFontMedium[];
     extern const std::size_t   kFontMediumSize;
-    extern const unsigned char kFontSemibold[];
-    extern const std::size_t   kFontSemiboldSize;
+    extern const unsigned char kFontPixel[];
+    extern const std::size_t   kFontPixelSize;
     extern const unsigned char kPayload[];
     extern const std::size_t   kPayloadSize;
 }
 
 namespace resources {
-    Bytes Logo() { return {embedded::kLogo, embedded::kLogoSize}; }
+    Bytes FontRegular() { return {embedded::kFontRegular, embedded::kFontRegularSize}; }
     Bytes FontMedium() { return {embedded::kFontMedium, embedded::kFontMediumSize}; }
-    Bytes FontSemibold() { return {embedded::kFontSemibold, embedded::kFontSemiboldSize}; }
+    Bytes FontPixel() { return {embedded::kFontPixel, embedded::kFontPixelSize}; }
     Bytes Payload() { return {embedded::kPayload, embedded::kPayloadSize}; }
 }

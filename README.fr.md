@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.png" alt="JAAJ Clicker" width="280">
+  <img src="assets/logo.png" alt="JAAJ Clicker" width="275">
 </p>
 
 <p align="center"><a href="README.md">English</a> · <b>Français</b></p>
@@ -13,7 +13,7 @@ Un autoclicker pour le PvP en Minecraft 1.7.10 et 1.8.9, sur Windows, Linux et m
 Un seul programme, rien à installer, aucun mod, n'importe quel launcher.
 
 <p align="center">
-  <img src="assets/screenshots/clicker-fr.png" alt="Les cartes Clic gauche et Clic droit, chacune avec sa plage de CPS, au-dessus de la carte Combat avec Hit reset, W-tap, Jump reset et Spikes" width="560">
+  <img src="assets/screenshots/clicker-fr.png" alt="Les cartes Clic gauche et Clic droit, chacune avec sa plage de CPS, au-dessus des quatre slots de combat : Hit reset, W-tap, Jump reset et Spikes" width="560">
 </p>
 
 ## Démarrer
@@ -33,11 +33,11 @@ Chaque bouton de la souris a sa plage de CPS, avec une décimale (20,5 marche). 
 
 Le No Hit Delay est toujours actif : en 1.8, un clic raté bloque le suivant pendant une demi-seconde, et le clicker annule cette attente.
 
-Pour taper une valeur exacte, clique sur le nombre à côté d'un slider.
+Pour taper une valeur exacte, clique sur les gros chiffres au-dessus de la barre.
 
 ## Le combat
 
-Ces quatre options sont dans la carte Combat et ont besoin de la connexion au jeu. Le Hit reset est actif dès le départ, tu actives les autres quand tu veux.
+Ces quatre options sont dans les slots en bas de la page Clicker et ont besoin de la connexion au jeu. Survole un slot pour voir ce qu'il fait, clique dessus pour l'allumer ou l'éteindre. Le Hit reset est actif dès le départ, tu actives les autres quand tu veux.
 
 En 1.8, un joueur que tu touches ne peut plus prendre de dégâts pendant 10 ticks, soit 500 ms. Le Hit reset clique à 20 CPS ou plus pile quand ce temps se termine et jusqu'à ton hit suivant, pour que tu tapes en premier. Il fait pareil un instant quand tu prends un hit en visant un joueur : en sprint, chaque clic qui l'atteint réduit le KB que tu viens de prendre. Il dépasse ta plage de CPS, donc coupe-le sur un serveur qui limite les CPS en dessous de 20. Il vise avec ta latence, mesurée sur tes propres hits : rien à régler.
 
@@ -53,15 +53,15 @@ Le clicker lit ce que tu tiens en main et l'écran ouvert, grâce à une petite 
 
 Choisis des objets sur une colonne et elle ne clique qu'avec l'un d'eux en main : épées, haches ou main vide à gauche, blocs, canne à pêche ou projectiles à droite. Avec une canne à pêche, le clic droit tourne à 4 CPS : un lancer et un retour toutes les 500 ms. Le clic droit ne part jamais avec un arc, de la nourriture, une potion, un seau ou une ender pearl en main, donc rien n'est gaspillé.
 
-Avec Break blocks (actif dès le départ), viser un bloc maintient le clic, donc tu mines normalement. Inventaire laisse le clic gauche continuer dans les inventaires et les coffres, aux mêmes CPS. Dans le chat et le menu pause, il s'arrête toujours. Le Jitter ajoute de petits mouvements de visée aléatoires pendant les clics. Ces trois-là sont sous Plus, dans la carte du clic gauche, avec les objets du clic gauche.
+Avec Break blocks (actif dès le départ), viser un bloc maintient le clic, donc tu mines normalement. Inventaire laisse le clic gauche continuer dans les inventaires et les coffres, aux mêmes CPS. Dans le chat et le menu pause, il s'arrête toujours. Le Jitter ajoute de petits mouvements de visée aléatoires pendant les clics. Ces trois-là sont sous Plus de réglages, dans la carte du clic gauche, avec les objets du clic gauche.
 
 ## Arène et profils
 
 <p align="center">
-  <img src="assets/screenshots/arena-fr.png" alt="La page Arène : le graphique d'un test de clic avec rafales et coups, à côté des stats de combat" width="560">
+  <img src="assets/screenshots/arena-fr.png" alt="La page Arène : une barre par clic et un cœur par hit, à côté des stats de combat" width="560">
 </p>
 
-Maintiens un bouton sur le test de clic pour voir tes clics contre un joueur simulé : la courbe de CPS, les rafales en orange, les hits en vert. Les Stats de combat comptent tes vrais combats dans Minecraft : hits, précision, temps entre deux hits, meilleur combo et latence.
+Maintiens un bouton sur le test de clic pour voir tes clics contre un joueur simulé : une barre par clic, les rafales en blanc, un cœur par hit. Les Stats de combat comptent tes vrais combats dans Minecraft : hits, précision, temps entre deux hits, meilleur combo et latence.
 
 Un profil garde tous tes réglages de clic sous un nom. Change de profil depuis le menu du haut ou avec une touche. Partager te donne un code, et ton pote le colle dans Importer pour avoir les mêmes réglages. Une touche active ou coupe chaque clic, une autre passe au profil suivant. L'appli est en français et en anglais.
 
@@ -70,8 +70,8 @@ Un profil garde tous tes réglages de clic sous un nom. Change de profil depuis 
 **Mon antivirus le signale.**
 Le clicker charge une petite bibliothèque dans le jeu, et certains antivirus n'aiment pas ça.
 
-**Le point en haut n'est pas vert.**
-Le clicker a besoin de Minecraft 1.7.10 ou 1.8.9 avec Java 64 bits. Clique sur le point pour voir ce qui manque. Sur Linux, un launcher installé en Flatpak ou en Snap garde le jeu dans un bac à sable que le clicker ne peut pas atteindre.
+**Ça n'affiche pas « Jeu connecté ».**
+Le clicker a besoin de Minecraft 1.7.10 ou 1.8.9 avec Java 64 bits. Clique sur l'état du lien, en haut à droite, pour voir ce qui manque. Sur Linux, un launcher installé en Flatpak ou en Snap garde le jeu dans un bac à sable que le clicker ne peut pas atteindre.
 
 **Comment je mets à jour ?**
 Quand une nouvelle version sort, un bouton « Mise à jour » apparaît en haut. Clique dessus, puis sur Mettre à jour : le clicker télécharge la nouvelle version, la vérifie et redémarre tout seul, et tes réglages restent. Relance Minecraft ensuite. Si tu es en 3.0.0 ou avant, télécharge la nouvelle version ici une fois à la main.
@@ -130,8 +130,7 @@ Le code et les logos (`assets/`, sauf `assets/fonts/`) sont l'œuvre originale d
 Le code tiers dans `external/` garde sa propre licence :
 
 - [Dear ImGui](https://github.com/ocornut/imgui) : MIT
-- [stb_image](https://github.com/nothings/stb) : MIT ou domaine public
 - [SDL3](https://github.com/libsdl-org/SDL), utilisé sur Linux et macOS : zlib
 - En-têtes JNI d'OpenJDK 8 : GPLv2 avec l'exception Classpath
 
-La police [Nunito](https://github.com/googlefonts/nunito) dans `assets/fonts/` est sous SIL Open Font License 1.1 (`assets/fonts/OFL.txt`).
+Les polices [Rubik](https://github.com/googlefonts/rubik) (`OFL-Rubik.txt`) et [Jersey 10](https://github.com/scfried/soft-type-jersey) (`OFL-Jersey10.txt`) dans `assets/fonts/` sont sous SIL Open Font License 1.1.
