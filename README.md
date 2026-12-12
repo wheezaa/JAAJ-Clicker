@@ -33,15 +33,17 @@ Each mouse button has its own CPS range, with one decimal (20.5 works). Every cl
 
 No Hit Delay is always on: in 1.8 a missed click blocks the next one for half a second, and the clicker cancels that wait.
 
-Sprint reset (in the Combat tab, needs the game link) W-taps for you after each hit that lands: it lets go of forward, so your next hit knocks back more. You set the delay after the hit, the duration (Auto gives the key back as soon as the player is far enough, so you keep your reach) and how often it happens. It works best with a sprint key held or toggle sprint.
+Sprint reset (in the Combat tab, needs the game link) W-taps for you after each hit that lands: it lets go of forward, so your next hit knocks back more. You set the delay after the hit, the duration (Auto gives the key back as soon as the player is far enough, so you keep your reach) and how often it happens. It always lets go long enough for the sprint to count again, and it starts sprinting again for you.
 
 Jump reset (also in Combat) jumps the tick you get hit, while you sprint at the player you aim at. The sprint jump pushes you forward and cancels part of the knockback, so you stay close and can hit back first. A chance setting lets you skip some.
+
+Strike back (also in Combat) clicks at 20 CPS for a moment each time you get hit, as long as you aim at the player. While you sprint, every click that reaches them slows you down, so it also cuts the knockback you just took. The rest of the time you keep your own range.
 
 To type an exact value, click the number next to a slider.
 
 ## Hit reset
 
-In 1.8, a player you hit can't take damage again for 10 ticks, 500 ms. Hit reset (in the Combat tab, needs the game link) clicks at 20 CPS or more right when that time ends, so your next hit lands first.
+In 1.8, a player you hit can't take damage again for 10 ticks, 500 ms. Hit reset (in the Combat tab, needs the game link) clicks at 20 CPS or more right when that time ends and until your next hit lands, so you hit first.
 
 It aims with your latency: your ping from the tab list at first, then the one measured on your hits, after three of them. Nothing to set: the window starts a bit early, so a ping that is off by a few dozen ms changes nothing.
 

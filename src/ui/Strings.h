@@ -57,6 +57,8 @@ namespace strings {
         const char* blocksUnit      = "";
         const char* jumpReset       = "";
         const char* jumpResetHint   = "";
+        const char* strikeBack      = "";
+        const char* strikeBackHint  = "";
         const char* needsLink       = "";
         const char* off             = "";
         const char* clicking        = "";

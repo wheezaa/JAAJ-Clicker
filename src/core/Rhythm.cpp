@@ -3,16 +3,14 @@
 #include <algorithm>
 
 namespace {
-    constexpr double kHoldRatio         = 0.42;
-    constexpr double kHoldSpread        = 0.05;
-    constexpr double kMinHoldRatio      = 0.25;
-    constexpr double kMaxHoldRatio      = 0.60;
-    constexpr double kVulnerableAfterMs = 500.0;
-    constexpr double kSyncLeadMs        = 80.0;
-    constexpr double kSyncTailMs        = 160.0;
-    constexpr double kSyncMinCps        = 20.0;
-    constexpr double kOpenerRearmMs     = 500.0;
-    constexpr double kMaxObserveStepMs  = 100.0;
+    constexpr double kHoldRatio        = 0.42;
+    constexpr double kHoldSpread       = 0.05;
+    constexpr double kMinHoldRatio     = 0.25;
+    constexpr double kMaxHoldRatio     = 0.60;
+    constexpr double kSyncLeadMs       = 80.0;
+    constexpr double kSyncMinCps       = 20.0;
+    constexpr double kOpenerRearmMs    = 500.0;
+    constexpr double kMaxObserveStepMs = 100.0;
 
     double Uniform(double lo, double hi, std::mt19937& rng) {
         return std::uniform_real_distribution<double>(lo, std::max(lo, hi))(rng);
@@ -71,7 +69,6 @@ double Rhythm::Burst::Level(double timeMs) const {
 void Rhythm::Clear() {
     burst_.reset();
     syncStartMs_ = -1.0;
-    syncEndMs_   = -1.0;
 }
 
 void Rhythm::PickRandomDue(const SpikeConfig& c, std::mt19937& rng) {
@@ -89,30 +86,16 @@ bool Rhythm::TryStart(const SpikeConfig& c, double nowMs, std::mt19937& rng) {
     return true;
 }
 
-void Rhythm::ScheduleSync(double hurtAtMs, double nowMs, double latencyMs) {
-    const double opensAt = hurtAtMs + kVulnerableAfterMs - latencyMs;
-    if (opensAt + kSyncTailMs < nowMs) return;
-    syncStartMs_ = opensAt - kSyncLeadMs;
-    syncEndMs_   = opensAt + kSyncTailMs;
-}
-
 Rhythm::CombatEvents Rhythm::TrackCombat(const CombatView& combat, double nowMs) {
     const HurtEvents hurts = hurts_.Update(combat);
     CombatEvents     events;
     events.targetHurt    = hurts.targetHurt;
+    events.targetChanged = hurts.targetChanged;
     events.selfHurt      = hurts.selfHurt;
     events.reachedPlayer = combat.onPlayer && !onPlayer_ && nowMs - leftPlayerAtMs_ >= kOpenerRearmMs;
     if (!combat.onPlayer && onPlayer_) leftPlayerAtMs_ = nowMs;
     onPlayer_ = combat.onPlayer;
     return events;
-}
-
-void Rhythm::ExpireWindows(double nowMs) {
-    if (burst_ && nowMs > burst_->EndMs()) burst_.reset();
-    if (syncEndMs_ >= 0.0 && nowMs > syncEndMs_) {
-        syncStartMs_ = -1.0;
-        syncEndMs_   = -1.0;
-    }
 }
 
 void Rhythm::Observe(const RhythmParams& p, const CombatView& combat, double nowMs, double latencyMs, bool active,
@@ -126,8 +109,10 @@ void Rhythm::Observe(const RhythmParams& p, const CombatView& combat, double now
         Clear();
         return;
     }
-    ExpireWindows(nowMs);
-    if (events.targetHurt && p.hitReset) ScheduleSync(combat.targetHurtAtMs, nowMs, latencyMs);
+    if (burst_ && nowMs > burst_->EndMs()) burst_.reset();
+    if (events.targetChanged || !p.hitReset) syncStartMs_ = -1.0;
+    if (events.targetHurt && p.hitReset)
+        syncStartMs_ = combat.targetHurtAtMs + kVulnerableAfterMs - latencyMs - kSyncLeadMs;
     if (!c.enabled) {
         burst_.reset();
         return;
@@ -161,7 +146,7 @@ Beat Rhythm::Next(const RhythmParams& p, double nowMs, std::mt19937& rng) {
     double             cps    = Uniform(minCps, std::max(p.maxCps, minCps), rng);
     bool               spike  = false;
 
-    const bool inSync = syncStartMs_ >= 0.0 && nowMs >= syncStartMs_ - 1.0 && nowMs <= syncEndMs_;
+    const bool inSync = syncStartMs_ >= 0.0 && nowMs >= syncStartMs_ - 1.0;
     double     level  = 0.0;
     if (inSync)
         level = 1.0;

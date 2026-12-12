@@ -15,7 +15,7 @@
 
 namespace {
     constexpr char    kPrefix[]       = "JAAJ1-";
-    constexpr uint8_t kVersion        = 3;
+    constexpr uint8_t kVersion        = 4;
     constexpr uint8_t kFirstVersion   = 1;
     constexpr uint8_t kHitSyncVersion = 2;
     constexpr float   kFloatScale     = 10.0f;
@@ -77,6 +77,7 @@ namespace {
     constexpr int    kHeightBit          = static_cast<int>(std::size(kBoolFields));
     constexpr int    kSprintResetBit     = kHeightBit + 1;
     constexpr int    kJumpResetBit       = kSprintResetBit + 1;
+    constexpr int    kStrikeBackBit      = kJumpResetBit + 1;
     constexpr int    kFirstVersionFlags  = (1 << (kHeightBit + 1)) - 1;
     constexpr size_t kFirstVersionFloats = 20;
 
@@ -201,6 +202,7 @@ namespace profilecode {
         if (s.spikeHeight == SpikeHeight::Target) flags = static_cast<uint16_t>(flags | (1u << kHeightBit));
         if (s.sprintReset) flags = static_cast<uint16_t>(flags | (1u << kSprintResetBit));
         if (s.jumpReset) flags = static_cast<uint16_t>(flags | (1u << kJumpResetBit));
+        if (s.strikeBack) flags = static_cast<uint16_t>(flags | (1u << kStrikeBackBit));
         PutU16(bytes, flags);
         bytes.push_back(s.leftItemMask);
         bytes.push_back(s.rightItemMask);
@@ -246,6 +248,7 @@ namespace profilecode {
         s.spikeHeight = ((flags >> kHeightBit) & 1u) ? SpikeHeight::Target : SpikeHeight::AboveMax;
         s.sprintReset = ((flags >> kSprintResetBit) & 1u) != 0;
         s.jumpReset   = ((flags >> kJumpResetBit) & 1u) != 0;
+        s.strikeBack  = ((flags >> kStrikeBackBit) & 1u) != 0;
         if (version <= kHitSyncVersion) s.hitReset = s.hitReset && s.leftSpikes;
         s.leftItemMask  = static_cast<uint8_t>(leftMask & items::MaskLimit(items::kLeftCategories));
         s.rightItemMask = static_cast<uint8_t>(rightMask & items::MaskLimit(items::kRightCategories));

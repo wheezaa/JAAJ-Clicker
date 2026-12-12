@@ -144,8 +144,9 @@ Clicker::Loop::Frame Clicker::Loop::Observe() {
     rhythm_.Observe(params, frame.combat, NowMs(), latency, frame.plan.has_value(), rng_);
     if (sprintReset_) {
         const bool fighting = frame.plan.has_value() && !frame.testing && frame.view.live && frame.view.inGame;
-        sprintReset_->Observe(frame.settings, frame.view, fighting, rng_);
+        sprintReset_->Observe(frame.settings, frame.view, fighting, latency, rng_);
         gamelink::ArmJumpReset(fighting && frame.settings.jumpReset ? frame.settings.jumpChance : 0.0);
+        gamelink::ArmStrikeBack(fighting && frame.settings.strikeBack);
     }
     return frame;
 }

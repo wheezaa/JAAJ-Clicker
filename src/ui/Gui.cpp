@@ -1462,6 +1462,7 @@ namespace {
         if (s.hitReset) add(T().hitReset);
         if (s.sprintReset) add(T().tapWTap);
         if (s.jumpReset) add(T().jumpReset);
+        if (s.strikeBack) add(T().strikeBack);
         if (s.leftSpikes) add(PresetName(MatchingPreset(s)));
         return text;
     }
@@ -1845,8 +1846,15 @@ namespace {
     }
 
     float JumpResetCard(Settings& s, ImVec2 pos, float width) {
-        const float y = pos.y + S(kPad);
-        return S(kPad) + JumpResetRows(s, pos.x + S(kPad), y, width - S(kPad * 2.0f)) + S(kPad);
+        const strings::Text& t     = T();
+        const float          x     = pos.x + S(kPad);
+        const float          inner = width - S(kPad * 2.0f);
+        float                y     = pos.y + S(kPad);
+        y += JumpResetRows(s, x, y, inner) + S(20.0f);
+        y += SwitchRow("##strikeback", ImVec2(x, y), inner, t.strikeBack, t.strikeBackHint, theme::kTextMuted,
+                       &s.strikeBack)
+                 .height;
+        return y + S(kPad) - pos.y;
     }
 
     float ResetsSection(Settings& s, ImVec2 origin, float width) {

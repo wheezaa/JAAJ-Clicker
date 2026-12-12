@@ -43,6 +43,7 @@ struct Settings {
     float       tapRange            = 2.8f;
     bool        jumpReset           = false;
     float       jumpChance          = 100.0f;
+    bool        strikeBack          = false;
     uint8_t     leftItemMask        = 0;
 
     bool    rightEnabled  = false;

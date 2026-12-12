@@ -3,6 +3,8 @@
 
 #include "core/GameLinkChannel.h"
 
+inline constexpr double kVulnerableAfterMs = 500.0;
+
 struct CombatView {
     bool     onPlayer       = false;
     int      targetId       = gamelink::kNoTarget;

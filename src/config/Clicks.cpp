@@ -44,6 +44,7 @@ namespace config {
             s.tapRange   = ReadFloat(ini, section, prefix + "TapRange", d.tapRange, kMinTapRange, kMaxTapRange);
             s.jumpReset  = ReadBool(ini, section, prefix + "JumpReset", d.jumpReset);
             s.jumpChance = ReadFloat(ini, section, prefix + "JumpChance", d.jumpChance, kMinTapChance, kMaxTapChance);
+            s.strikeBack = ReadBool(ini, section, prefix + "StrikeBack", d.strikeBack);
         }
     }
 
@@ -172,6 +173,7 @@ namespace config {
         WriteFloat(ini, leftSection, lp + "TapRange", s.tapRange);
         WriteInt(ini, leftSection, lp + "JumpReset", s.jumpReset);
         WriteFloat(ini, leftSection, lp + "JumpChance", s.jumpChance);
+        WriteInt(ini, leftSection, lp + "StrikeBack", s.strikeBack);
         WriteInt(ini, leftSection, lp + "ItemMask", s.leftItemMask);
 
         WriteInt(ini, rightSection, rp + "Enabled", s.rightEnabled);

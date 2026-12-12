@@ -57,21 +57,19 @@ private:
 
     struct CombatEvents {
         bool targetHurt    = false;
+        bool targetChanged = false;
         bool selfHurt      = false;
         bool reachedPlayer = false;
     };
 
     CombatEvents TrackCombat(const CombatView& combat, double nowMs);
-    void         ExpireWindows(double nowMs);
     bool         TryStart(const SpikeConfig& c, double nowMs, std::mt19937& rng);
     void         PickRandomDue(const SpikeConfig& c, std::mt19937& rng);
-    void         ScheduleSync(double hurtAtMs, double nowMs, double latencyMs);
     void         Clear();
 
     std::optional<Burst> burst_;
     double               lastBurstEndMs_ = -1e9;
     double               syncStartMs_    = -1.0;
-    double               syncEndMs_      = -1.0;
     double               lastObserveMs_  = -1.0;
     double               eligibleMs_     = 0.0;
     double               randomDueMs_    = -1.0;

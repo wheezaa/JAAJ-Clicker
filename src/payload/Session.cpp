@@ -20,9 +20,18 @@ namespace {
     constexpr uint64_t kPlayerInfoRetryMs    = 1000;
     constexpr jint     kMouseKeyOffset       = 100;
     constexpr double   kMillimetersPerBlock  = 1000.0;
+    constexpr double   kMicrosecondsPerMs    = 1000.0;
     constexpr double   kJumpHoldMs           = 75.0;
     constexpr double   kJumpAimMemoryMs      = 300.0;
     constexpr double   kJumpResetRangeBlocks = 4.5;
+    constexpr double   kTapStartLimitMs      = 300.0;
+    constexpr double   kLongestStopMs        = 150.0;
+    constexpr int      kStoppedPolls         = 2;
+    constexpr double   kHurtPauseMs          = 150.0;
+    constexpr double   kSprintHoldMs         = 1000.0;
+    constexpr double   kKnockbackWaitMs      = 200.0;
+    constexpr double   kKnockbackMinMotionY  = 0.05;
+    constexpr double   kStrikeBackMs         = 350.0;
     constexpr uint32_t kPermille             = 1000;
     constexpr char     kGameThreadName[]     = "Client thread";
 
@@ -59,6 +68,10 @@ namespace {
         const char* jumpKey;
         const char* onGround;
         const char* isSprinting;
+        const char* motionY;
+        const char* sprintKey;
+        const char* attackKey;
+        const char* keyPressTime;
     };
 
     constexpr GameNames kKnownNames[] = {
@@ -93,7 +106,11 @@ namespace {
          "field_70161_v",
          "field_74314_A",
          "field_70122_E",
-         "func_70051_ag"},
+         "func_70051_ag",
+         "field_70181_x",
+         "field_151444_V",
+         "field_74312_F",
+         "field_151474_i"},
         {"net.minecraft.client.Minecraft",
          "net.minecraft.client.gui.inventory.GuiContainer",
          "theMinecraft",
@@ -125,9 +142,13 @@ namespace {
          "posZ",
          "keyBindJump",
          "onGround",
-         "isSprinting"},
-        {"ave", "ayl", "S",   "ag", "h", "m", "s", "bi", "c", "a", "d",  "b", "a", "d",  "wn", "au",
-         "c",   "bet", "bdc", "a",  "b", "c", "t", "Y",  "h", "g", "pk", "s", "u", "ac", "C",  "aw"},
+         "isSprinting",
+         "motionY",
+         "keyBindSprint",
+         "keyBindAttack",
+         "pressTime"},
+        {"ave", "ayl", "S", "ag", "h", "m", "s", "bi", "c",  "a", "d", "b",  "a", "d",  "wn", "au", "c",  "bet",
+         "bdc", "a",   "b", "c",  "t", "Y", "h", "g",  "pk", "s", "u", "ac", "C", "aw", "w",  "ae", "ai", "i"},
     };
 
     bool Failed(JNIEnv* env) {
@@ -144,10 +165,13 @@ namespace {
     struct Keys {
         jobject   forward      = nullptr;
         jobject   jump         = nullptr;
+        jobject   sprint       = nullptr;
+        jobject   attack       = nullptr;
         jclass    keyboard     = nullptr;
         jclass    mouse        = nullptr;
         jfieldID  pressed      = nullptr;
         jfieldID  code         = nullptr;
+        jfieldID  pressTime    = nullptr;
         jmethodID isKeyDown    = nullptr;
         jmethodID isButtonDown = nullptr;
     };
@@ -191,16 +215,15 @@ namespace {
                 Poll();
                 timer.SleepMs(kPollMs);
             }
-            if ((activeTap_ != gamelink::Tap::None || jumpUntilMs_ > 0.0) &&
-                env_->PushLocalFrame(kLocalFrameSize) == JNI_OK) {
-                if (activeTap_ != gamelink::Tap::None) EndTap();
-                if (jumpUntilMs_ > 0.0) EndJumpReset();
+            if (minecraft_ && env_->PushLocalFrame(kLocalFrameSize) == JNI_OK) {
+                ReleaseKeys();
                 env_->PopLocalFrame(nullptr);
             }
         }
 
     private:
         enum class Resolve { Found, Retry, Unsupported };
+        enum class TapPhase { Idle, Waiting, Released };
 
         void SetStatus(gamelink::Status status) { channel_.status = static_cast<uint32_t>(status); }
 
@@ -214,10 +237,15 @@ namespace {
                 return;
             }
             if (channel_.noHitDelay) ClearMissDelay();
-            const bool inGame = payload::OwnsForeground(channel_) && PublishGameState();
-            if ((channel_.tap != 0 || channel_.jumpResetPermille != 0) && !keys_.pressed) ResolveKeys();
-            ApplyTap(inGame);
-            if (jumpUntilMs_ > 0.0 && (!inGame || NowMs() >= jumpUntilMs_)) EndJumpReset();
+            inGame_ = payload::OwnsForeground(channel_) && PublishGameState();
+            if (!keys_.pressed && (channel_.tap != 0 || channel_.jumpResetPermille != 0 || channel_.strikeBack != 0))
+                ResolveKeys();
+            if (keys_.pressed) {
+                if (inGame_)
+                    DriveKeys(NowMs());
+                else
+                    ReleaseKeys();
+            }
             env_->PopLocalFrame(nullptr);
         }
 
@@ -251,6 +279,7 @@ namespace {
                     if (entity && env_->IsInstanceOf(entity, playerClass_)) aimedPlayer = entity;
                 }
             }
+            aimingAtPlayer_ = aimedPlayer != nullptr;
             TrackCombat(player, aimedPlayer);
 
             channel_.gamePid         = payload::ProcessId();
@@ -294,7 +323,7 @@ namespace {
                 if (hurt > selfHurtTime_) {
                     channel_.selfHurtAtUs = ToMicroseconds(now);
                     channel_.selfHurts.fetch_add(1, std::memory_order_release);
-                    StartJumpReset(player);
+                    OnSelfHurt(now);
                 }
                 selfHurtTime_ = hurt;
             }
@@ -312,32 +341,113 @@ namespace {
             return env_->GetIntField(info, responseTime_);
         }
 
-        void ApplyTap(bool inGame) {
-            const auto     tap   = static_cast<gamelink::Tap>(channel_.tap.load());
-            const uint64_t now   = ToMicroseconds(NowMs());
-            const uint64_t until = channel_.tapUntilUs;
-            const bool     due   = inGame && tap != gamelink::Tap::None && now >= channel_.tapFromUs && now < until &&
-                             until != skippedTapUntilUs_;
-            if (!due) {
-                if (activeTap_ != gamelink::Tap::None) EndTap();
+        void DriveKeys(double now) {
+            jobject player = env_->GetObjectField(minecraft_, player_);
+            if (!player) {
+                ReleaseKeys();
                 return;
             }
-            if (!keys_.pressed && !ResolveKeys()) return;
-            const bool starting = activeTap_ == gamelink::Tap::None;
-            if ((starting && !PhysicallyDown(keys_.forward)) || !TargetTooClose()) {
-                if (!starting) EndTap();
-                skippedTapUntilUs_ = until;
-                return;
+            UpdateTap(player, now);
+            UpdateSprintHold(now);
+            UpdateJumpReset(player, now);
+            StrikeBack(now);
+        }
+
+        void ReleaseKeys() {
+            if (!keys_.pressed) return;
+            if (tapPhase_ == TapPhase::Released) RestoreKey(keys_.forward);
+            tapPhase_ = TapPhase::Idle;
+            if (sprintHoldUntilMs_ > 0.0) EndSprintHold();
+            if (jumpUntilMs_ > 0.0) EndJumpReset();
+            jumpArmedUntilMs_ = 0.0;
+            strikeUntilMs_    = 0.0;
+        }
+
+        void OnSelfHurt(double now) {
+            selfHurtAtMs_ = now;
+            if (tapPhase_ == TapPhase::Released) {
+                if (stoppedPolls_ >= kStoppedPolls) {
+                    EndTap(now);
+                } else {
+                    RestoreKey(keys_.forward);
+                    tapPhase_ = TapPhase::Waiting;
+                }
             }
-            activeTap_ = tap;
+            if (channel_.strikeBack != 0) strikeUntilMs_ = now + kStrikeBackMs;
+            const uint32_t permille = channel_.jumpResetPermille;
+            if (permille != 0 && std::uniform_int_distribution<uint32_t>(0, kPermille - 1)(rng_) < permille)
+                jumpArmedUntilMs_ = now + kKnockbackWaitMs;
+        }
+
+        void UpdateTap(jobject player, double now) {
+            TakeTapRequest();
+            if (tapPhase_ == TapPhase::Waiting) StartTap(now);
+            if (tapPhase_ != TapPhase::Released) return;
+
             SetPressed(keys_.forward, false);
+            stoppedPolls_      = IsSprinting(player) ? 0 : stoppedPolls_ + 1;
+            const bool stopped = stoppedPolls_ >= kStoppedPolls || now - tapStartedAtMs_ >= kLongestStopMs;
+            if (stopped && (now >= tapUntilMs_ || !TargetTooClose())) EndTap(now);
+        }
+
+        void TakeTapRequest() {
+            const uint64_t from = channel_.tapFromUs;
+            if (channel_.tap == static_cast<uint32_t>(gamelink::Tap::None) || from == takenTapFromUs_) return;
+            if (tapPhase_ == TapPhase::Released) return;
+            takenTapFromUs_ = from;
+            tapFromMs_      = static_cast<double>(from) / kMicrosecondsPerMs;
+            tapUntilMs_     = static_cast<double>(channel_.tapUntilUs) / kMicrosecondsPerMs;
+            tapRangeMm_     = channel_.tapRangeMm;
+            tapPhase_       = TapPhase::Waiting;
+        }
+
+        void StartTap(double now) {
+            if (now > tapFromMs_ + kTapStartLimitMs) {
+                tapPhase_ = TapPhase::Idle;
+                return;
+            }
+            if (now < std::max(tapFromMs_, selfHurtAtMs_ + kHurtPauseMs)) return;
+            tapPhase_       = PhysicallyDown(keys_.forward) ? TapPhase::Released : TapPhase::Idle;
+            tapStartedAtMs_ = now;
+            stoppedPolls_   = 0;
+        }
+
+        bool IsSprinting(jobject player) {
+            if (!isSprinting_) return true;
+            const jboolean sprinting = env_->CallBooleanMethod(player, isSprinting_);
+            return !Failed(env_) && sprinting == JNI_TRUE;
+        }
+
+        void EndTap(double now) {
+            RestoreKey(keys_.forward);
+            tapPhase_ = TapPhase::Idle;
+            if (sprintHoldUntilMs_ > 0.0 || env_->GetBooleanField(keys_.sprint, keys_.pressed) == JNI_FALSE)
+                sprintHoldUntilMs_ = now + kSprintHoldMs;
+        }
+
+        void UpdateSprintHold(double now) {
+            if (sprintHoldUntilMs_ <= 0.0) return;
+            if (now >= sprintHoldUntilMs_ || !PhysicallyDown(keys_.forward))
+                EndSprintHold();
+            else
+                SetPressed(keys_.sprint, true);
+        }
+
+        void EndSprintHold() {
+            RestoreKey(keys_.sprint);
+            sprintHoldUntilMs_ = 0.0;
+        }
+
+        void StrikeBack(double now) {
+            if (now >= strikeUntilMs_ || channel_.strikeBack == 0 || !aimingAtPlayer_) return;
+            if (env_->GetIntField(keys_.attack, keys_.pressTime) == 0)
+                env_->SetIntField(keys_.attack, keys_.pressTime, 1);
         }
 
         bool TargetTooClose() {
-            const uint32_t rangeMm = channel_.tapRangeMm;
-            if (rangeMm == 0) return true;
+            if (tapRangeMm_ == 0) return true;
             const double distance = TargetDistance();
-            return distance >= 0.0 && distance < static_cast<double>(rangeMm) / kMillimetersPerBlock;
+            return distance >= 0.0 && distance < static_cast<double>(tapRangeMm_) / kMillimetersPerBlock;
         }
 
         double TargetDistance() {
@@ -349,10 +459,7 @@ namespace {
             return std::hypot(dx, dz);
         }
 
-        void EndTap() {
-            SetPressed(keys_.forward, PhysicallyDown(keys_.forward));
-            activeTap_ = gamelink::Tap::None;
-        }
+        void RestoreKey(jobject key) { SetPressed(key, inGame_ && PhysicallyDown(key)); }
 
         void SetPressed(jobject key, bool pressed) {
             env_->SetBooleanField(key, keys_.pressed, pressed ? JNI_TRUE : JNI_FALSE);
@@ -376,26 +483,32 @@ namespace {
             if (!settings) return false;
             jobject forward  = ReadObject(settings, forwardKey_, names_->forwardKey);
             jobject jump     = ReadObject(settings, jumpKey_, names_->jumpKey);
+            jobject sprint   = ReadObject(settings, sprintKey_, names_->sprintKey);
+            jobject attack   = ReadObject(settings, attackKey_, names_->attackKey);
             jclass  keyboard = LoadGameClass(loader_, "org.lwjgl.input.Keyboard");
             jclass  mouse    = LoadGameClass(loader_, "org.lwjgl.input.Mouse");
-            if (!forward || !jump || !keyboard || !mouse) return false;
+            if (!forward || !jump || !sprint || !attack || !keyboard || !mouse) return false;
 
             jclass    binding      = env_->GetObjectClass(forward);
             jfieldID  pressed      = FindField(binding, names_->keyPressed);
             jfieldID  code         = FindField(binding, names_->keyCode);
+            jfieldID  pressTime    = FindField(binding, names_->keyPressTime);
             jmethodID isKeyDown    = env_->GetStaticMethodID(keyboard, "isKeyDown", "(I)Z");
             jmethodID isButtonDown = env_->GetStaticMethodID(mouse, "isButtonDown", "(I)Z");
-            if (Failed(env_) || !pressed || !code || !isKeyDown || !isButtonDown) return false;
+            if (Failed(env_) || !pressed || !code || !pressTime || !isKeyDown || !isButtonDown) return false;
 
             const Keys keys{env_->NewGlobalRef(forward),
                             env_->NewGlobalRef(jump),
+                            env_->NewGlobalRef(sprint),
+                            env_->NewGlobalRef(attack),
                             static_cast<jclass>(env_->NewGlobalRef(keyboard)),
                             static_cast<jclass>(env_->NewGlobalRef(mouse)),
                             pressed,
                             code,
+                            pressTime,
                             isKeyDown,
                             isButtonDown};
-            if (!keys.forward || !keys.jump || !keys.keyboard || !keys.mouse) {
+            if (!keys.forward || !keys.jump || !keys.sprint || !keys.attack || !keys.keyboard || !keys.mouse) {
                 DeleteRefs(keys);
                 return false;
             }
@@ -403,32 +516,48 @@ namespace {
             return true;
         }
 
-        void StartJumpReset(jobject player) {
-            const uint32_t permille = channel_.jumpResetPermille;
-            if (permille == 0 || !keys_.pressed || !onGround_ || !isSprinting_) return;
-            if (NowMs() - targetSeenAt_ > kJumpAimMemoryMs) return;
+        void UpdateJumpReset(jobject player, double now) {
+            if (jumpUntilMs_ > 0.0 && now >= jumpUntilMs_) EndJumpReset();
+            if (jumpArmedUntilMs_ <= 0.0) return;
+            if (now >= jumpArmedUntilMs_) {
+                jumpArmedUntilMs_ = 0.0;
+                return;
+            }
+            if (!KnockbackPending(player)) return;
+            jumpArmedUntilMs_ = 0.0;
+            if (CanJumpReset(player, now)) {
+                SetPressed(keys_.jump, true);
+                jumpUntilMs_ = now + kJumpHoldMs;
+            }
+        }
+
+        bool KnockbackPending(jobject player) {
+            const bool packetsWaitForTheTick = !playerInfoClass_;
+            if (packetsWaitForTheTick || !onGround_ || !motionY_) return true;
+            return env_->GetBooleanField(player, onGround_) == JNI_TRUE &&
+                   env_->GetDoubleField(player, motionY_) > kKnockbackMinMotionY;
+        }
+
+        bool CanJumpReset(jobject player, double now) {
+            if (!onGround_ || !isSprinting_ || now - targetSeenAt_ > kJumpAimMemoryMs) return false;
             const double distance = TargetDistance();
-            if (distance < 0.0 || distance > kJumpResetRangeBlocks) return;
-            if (!env_->GetBooleanField(player, onGround_)) return;
-            const jboolean sprinting = env_->CallBooleanMethod(player, isSprinting_);
-            if (Failed(env_) || !sprinting || PhysicallyDown(keys_.jump)) return;
-            if (std::uniform_int_distribution<uint32_t>(0, kPermille - 1)(rng_) >= permille) return;
-            SetPressed(keys_.jump, true);
-            jumpUntilMs_ = NowMs() + kJumpHoldMs;
+            if (distance < 0.0 || distance > kJumpResetRangeBlocks) return false;
+            return env_->GetBooleanField(player, onGround_) == JNI_TRUE && IsSprinting(player) &&
+                   !PhysicallyDown(keys_.jump);
         }
 
         void EndJumpReset() {
-            SetPressed(keys_.jump, PhysicallyDown(keys_.jump));
+            RestoreKey(keys_.jump);
             jumpUntilMs_ = 0.0;
         }
 
         void DeleteRefs(const Keys& keys) {
-            for (jobject ref :
-                 {keys.forward, keys.jump, static_cast<jobject>(keys.keyboard), static_cast<jobject>(keys.mouse)})
+            for (jobject ref : {keys.forward, keys.jump, keys.sprint, keys.attack, static_cast<jobject>(keys.keyboard),
+                                static_cast<jobject>(keys.mouse)})
                 if (ref) env_->DeleteGlobalRef(ref);
         }
 
-        static uint64_t ToMicroseconds(double ms) { return static_cast<uint64_t>(ms * 1000.0); }
+        static uint64_t ToMicroseconds(double ms) { return static_cast<uint64_t>(ms * kMicrosecondsPerMs); }
 
         jint ReadInt(jobject owner, LazyField& field, const char* name, jint fallback) {
             return Resolved(field, owner, name) ? env_->GetIntField(owner, field.id) : fallback;
@@ -605,6 +734,7 @@ namespace {
             posX_        = posX;
             posZ_        = posZ;
             onGround_    = FindField(entity, names.onGround);
+            motionY_     = FindField(entity, names.motionY);
             isSprinting_ = env_->GetMethodID(entity, names.isSprinting, "()Z");
             if (Failed(env_)) isSprinting_ = nullptr;
         }
@@ -699,15 +829,29 @@ namespace {
         jfieldID           posX_        = nullptr;
         jfieldID           posZ_        = nullptr;
         jfieldID           onGround_    = nullptr;
+        jfieldID           motionY_     = nullptr;
         jmethodID          isSprinting_ = nullptr;
         double             jumpUntilMs_ = 0.0;
         std::mt19937       rng_{std::random_device{}()};
         LazyField          jumpKey_;
         LazyField          gameSettings_;
         LazyField          forwardKey_;
+        LazyField          sprintKey_;
+        LazyField          attackKey_;
         uint64_t           nextKeysResolve_   = 0;
-        gamelink::Tap      activeTap_         = gamelink::Tap::None;
-        uint64_t           skippedTapUntilUs_ = 0;
+        TapPhase           tapPhase_          = TapPhase::Idle;
+        uint64_t           takenTapFromUs_    = 0;
+        double             tapFromMs_         = 0.0;
+        double             tapUntilMs_        = 0.0;
+        uint32_t           tapRangeMm_        = 0;
+        double             tapStartedAtMs_    = 0.0;
+        int                stoppedPolls_      = 0;
+        double             sprintHoldUntilMs_ = 0.0;
+        double             selfHurtAtMs_      = -1e9;
+        double             jumpArmedUntilMs_  = 0.0;
+        double             strikeUntilMs_     = 0.0;
+        bool               aimingAtPlayer_    = false;
+        bool               inGame_            = false;
         LazyField          inventory_;
         LazyField          currentItem_;
         LazyField          mainInventory_;

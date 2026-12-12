@@ -33,15 +33,17 @@ Chaque bouton de la souris a sa plage de CPS, avec une décimale (20,5 marche). 
 
 Le No Hit Delay est toujours actif : en 1.8, un clic raté bloque le suivant pendant une demi-seconde, et le clicker annule cette attente.
 
-Le Reset de sprint (dans l'onglet Combat, nécessite la connexion au jeu) fait un W-tap pour toi après chaque coup qui touche : il relâche avancer, pour que ton coup suivant fasse plus de recul. Tu règles le délai après le coup, la durée (Auto te rend la touche dès que le joueur est assez loin, pour garder ta portée) et la fréquence. Ça marche le mieux avec une touche de sprint maintenue ou le toggle sprint.
+Le Reset de sprint (dans l'onglet Combat, nécessite la connexion au jeu) fait un W-tap pour toi après chaque coup qui touche : il relâche avancer, pour que ton coup suivant fasse plus de recul. Tu règles le délai après le coup, la durée (Auto te rend la touche dès que le joueur est assez loin, pour garder ta portée) et la fréquence. Il relâche toujours assez longtemps pour que le sprint compte à nouveau, et il relance le sprint pour toi.
 
 Le Jump reset (aussi dans Combat) saute au tick où tu prends un coup, quand tu sprintes vers le joueur que tu vises. Le saut en sprint te pousse vers l'avant et annule une partie du knockback : tu restes près de lui et tu peux retaper en premier. Une probabilité permet d'en sauter certains.
+
+La Riposte (aussi dans Combat) clique à 20 CPS un instant à chaque coup que tu prends, tant que tu vises le joueur. En sprint, chaque clic qui l'atteint te freine, donc il réduit aussi le knockback que tu viens de prendre. Le reste du temps, tu gardes ta propre plage.
 
 Pour taper une valeur exacte, clique sur le nombre à côté d'un slider.
 
 ## Le Hit reset
 
-En 1.8, un joueur que tu touches ne peut plus prendre de dégâts pendant 10 ticks, soit 500 ms. Le Hit reset (dans l'onglet Combat, nécessite la connexion au jeu) clique à 20 CPS ou plus pile quand ce temps se termine, pour que ton coup suivant passe en premier.
+En 1.8, un joueur que tu touches ne peut plus prendre de dégâts pendant 10 ticks, soit 500 ms. Le Hit reset (dans l'onglet Combat, nécessite la connexion au jeu) clique à 20 CPS ou plus pile quand ce temps se termine et jusqu'à ce que ton coup suivant passe, pour que tu tapes en premier.
 
 Il vise avec ta latence : ton ping de la liste Tab au début, puis celle mesurée sur tes coups, au bout de trois. Rien à régler : la fenêtre démarre un peu en avance, donc un ping faux de quelques dizaines de ms ne change rien.
 

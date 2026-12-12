@@ -68,11 +68,14 @@ namespace {
         .tapAuto         = "Auto",
         .tapRange        = "Auto distance",
         .tapRangeHint =
-            "Auto gives the key back once the player is this far from you, center to center. Your reach ends a little past 3 blocks.",
+            "Auto lets go for at least one tick, then gives the key back once the player is this far from you, center to center. Your reach ends a little past 3 blocks.",
         .blocksUnit = "blocks",
         .jumpReset  = "Jump reset",
         .jumpResetHint =
             "Jumps the tick you get hit, so you take less knockback. Needs sprint and your aim on the player.",
+        .strikeBack = "Strike back",
+        .strikeBackHint =
+            "Clicks at 20 CPS for a moment when you get hit. While you sprint, each click on the player cuts your knockback.",
         .needsLink    = "Needs the game link",
         .off          = "Off",
         .clicking     = "Clicking",
@@ -88,7 +91,7 @@ namespace {
 
         .spikesIntro = "Short bursts of faster left clicks. Pick a style.",
         .combatNoLink =
-            "Without the game link, Hit reset, Sprint reset and Jump reset stay off, and only Random bursts can start, with Only on players turned off.",
+            "Without the game link, Hit reset, Sprint reset, Jump reset and Strike back stay off, and only Random bursts can start, with Only on players turned off.",
         .light          = "Light",
         .lightDesc      = "Small, rare bursts",
         .combo          = "Combo",
@@ -281,11 +284,14 @@ namespace {
         .tapAuto         = "Auto",
         .tapRange        = "Distance en Auto",
         .tapRangeHint =
-            "Auto te rend la touche dès que le joueur est à cette distance de toi, de centre à centre. Ta portée s’arrête un peu après 3 blocs.",
+            "Auto relâche au moins un tick, puis te rend la touche dès que le joueur est à cette distance de toi, de centre à centre. Ta portée s’arrête un peu après 3 blocs.",
         .blocksUnit = "blocs",
         .jumpReset  = "Jump reset",
         .jumpResetHint =
             "Saute au tick où tu prends un coup, pour prendre moins de knockback. Il faut sprinter et viser le joueur.",
+        .strikeBack = "Riposte",
+        .strikeBackHint =
+            "Clique à 20 CPS un instant quand tu prends un coup. En sprint, chaque clic sur le joueur réduit ton knockback.",
         .needsLink    = "Nécessite la connexion au jeu",
         .off          = "Désactivé",
         .clicking     = "En cours",
@@ -301,7 +307,7 @@ namespace {
 
         .spikesIntro = "Courtes rafales de clics gauches plus rapides. Choisis un style.",
         .combatNoLink =
-            "Sans connexion au jeu, le hit reset, le reset de sprint et le jump reset restent coupés, et seules les rafales aléatoires peuvent partir, avec « Seulement sur les joueurs » désactivé.",
+            "Sans connexion au jeu, le hit reset, le reset de sprint, le jump reset et la riposte restent coupés, et seules les rafales aléatoires peuvent partir, avec « Seulement sur les joueurs » désactivé.",
         .light          = "Léger",
         .lightDesc      = "Petites rafales, rares",
         .combo          = "Combo",

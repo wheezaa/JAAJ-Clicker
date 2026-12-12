@@ -15,6 +15,7 @@
 #include "core/Rhythm.h"
 #include "core/Sha256.h"
 #include "core/Simulation.h"
+#include "core/SprintReset.h"
 
 namespace {
     constexpr char kGoldenCode[] = "JAAJ1-AQZHb2xkZW5zAJYAFABGANIA9QDcBZQRkAEPACgAuAvU_h4ARgBfAIIAqgAZACgAqwoFAnfa";
@@ -22,6 +23,8 @@ namespace {
         "JAAJ1-AghHb2xkZW4gMnMAlgAUAEYA0gD1ANwFlBGQAQ8AKAC4C9T-HgBGAF8AggCqABkANwBeAbUEWAIeAFIDgj8FAgY-Dw";
     constexpr char kGoldenCodeV3[] =
         "JAAJ1-AwhHb2xkZW4gM3MAlgAUAEYA0gD1ANwFlBGQAQ8AKAC4C9T-HgBGAF8AggCqAAAAAABeAbUEWAIeAFIDoj8FAnxy";
+    constexpr char kGoldenCodeV4[] =
+        "JAAJ1-BAhHb2xkZW4gNHMAlgAUAEYA0gD1ANwFlBGQAQ8AKAC4CwAAHgBGAF8AggCqAAAAAABeAbUEWAIeAFIDon8FAiRZ";
 
     int g_failures = 0;
 
@@ -127,6 +130,7 @@ namespace {
         s.tapRange            = 3.0f;
         s.jumpReset           = true;
         s.jumpChance          = 85.0f;
+        s.strikeBack          = true;
         s.leftItemMask        = 5;
         s.rightEnabled        = true;
         s.rightMinCps         = 13.0f;
@@ -150,14 +154,23 @@ namespace {
         const std::optional<profiles::Profile> profile  = profilecode::Decode(kGoldenCodeV2);
         Settings                               expected = EveryValueChanged();
         expected.hitReset                               = false;
+        expected.strikeBack                             = false;
         Check(profile && profile->name == "Golden 2", "golden v2 name");
         Check(profile && profile->settings == expected, "golden v2 settings");
     }
 
     void GoldenCodeV3StillDecodes() {
-        const std::optional<profiles::Profile> profile = profilecode::Decode(kGoldenCodeV3);
+        const std::optional<profiles::Profile> profile  = profilecode::Decode(kGoldenCodeV3);
+        Settings                               expected = EveryValueChanged();
+        expected.strikeBack                             = false;
         Check(profile && profile->name == "Golden 3", "golden v3 name");
-        Check(profile && profile->settings == EveryValueChanged(), "golden v3 settings");
+        Check(profile && profile->settings == expected, "golden v3 settings");
+    }
+
+    void GoldenCodeV4StillDecodes() {
+        const std::optional<profiles::Profile> profile = profilecode::Decode(kGoldenCodeV4);
+        Check(profile && profile->name == "Golden 4", "golden v4 name");
+        Check(profile && profile->settings == EveryValueChanged(), "golden v4 settings");
     }
 
     void OldHitSyncKeyFollowsSpikes() {
@@ -228,6 +241,43 @@ namespace {
         Check(HitsPerSecond(synced, 160.0, 100.0) >= 1.99, "hit reset survives a latency guessed 60 ms too low");
         Check(HitsPerSecond(synced, 40.0, 160.0) >= 1.99, "hit reset survives a latency guessed 120 ms too high");
     }
+
+    void HitResetWaitsForTheNextHit() {
+        RhythmParams params = RangeParams(5.0f, 5.0f);
+        params.hitReset     = true;
+        std::mt19937 rng{7919};
+        Rhythm       rhythm;
+        CombatView   combat;
+        combat.onPlayer = true;
+        combat.targetId = 7;
+
+        const auto interval = [&](double nowMs) {
+            rhythm.Observe(params, combat, nowMs, 100.0, true, rng);
+            return rhythm.Next(params, nowMs, rng).intervalMs;
+        };
+        Check(interval(1000.0) == 200.0, "hit reset waits for a first hit");
+        ++combat.targetHurts;
+        combat.targetHurtAtMs = 1010.0;
+        Check(interval(1010.0) == 200.0, "hit reset keeps the range while the target is invulnerable");
+        Check(interval(1400.0) == 50.0, "hit reset opens before the target can be hit");
+        Check(interval(2500.0) == 50.0, "hit reset stays open until the next hit");
+        ++combat.targetHurts;
+        combat.targetHurtAtMs = 2510.0;
+        Check(interval(2510.0) == 200.0, "the next hit closes the window");
+        interval(3000.0);
+        combat.targetId = 8;
+        Check(interval(3010.0) == 200.0, "another target closes the window");
+    }
+
+    void TapEndsBeforeTheNextHit() {
+        const TapWindow low = PlanTap(1000.0, 50.0, 300.0, 60.0);
+        Check(low.fromMs == 1050.0 && low.untilMs == 1340.0, "a long tap stops two ticks before the next hit");
+        const TapWindow brief = PlanTap(1000.0, 0.0, 80.0, 60.0);
+        Check(brief.fromMs == 1000.0 && brief.untilMs == 1080.0, "a short tap keeps its duration");
+        const TapWindow late = PlanTap(1000.0, 150.0, 300.0, 450.0);
+        Check(late.fromMs == 1000.0 && late.untilMs == 1000.0, "with a huge latency the tap starts at once");
+    }
+
     void OldConfigMovesOnce() {
         const std::filesystem::path root = std::filesystem::temp_directory_path() / "JAAJTests-migration";
         std::filesystem::remove_all(root);
@@ -317,11 +367,14 @@ int main() {
         BrokenCodesAreRefused();
         GoldenCodeV2StillDecodes();
         GoldenCodeV3StillDecodes();
+        GoldenCodeV4StillDecodes();
         OldHitSyncKeyFollowsSpikes();
         SettingsSurviveTheConfig();
         RemovingAnotherProfileKeepsLiveSettings();
         LatencyPrefersMeasuredHits();
         HitResetLandsEveryReset();
+        HitResetWaitsForTheNextHit();
+        TapEndsBeforeTheNextHit();
         OldConfigMovesOnce();
         VersionsCompare();
         LatestReleaseParses();

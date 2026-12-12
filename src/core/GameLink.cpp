@@ -80,6 +80,7 @@ namespace gamelink {
         if (g_channel) {
             g_channel->tap               = static_cast<uint32_t>(Tap::None);
             g_channel->jumpResetPermille = 0;
+            g_channel->strikeBack        = 0;
             g_channel->noHitDelay        = 0;
             g_channel->unload            = 1;
             g_channel                    = nullptr;
@@ -99,6 +100,10 @@ namespace gamelink {
     void ArmJumpReset(double chancePercent) {
         if (!g_channel) return;
         g_channel->jumpResetPermille = static_cast<uint32_t>(std::lround(std::clamp(chancePercent, 0.0, 100.0) * 10.0));
+    }
+
+    void ArmStrikeBack(bool armed) {
+        if (g_channel) g_channel->strikeBack = armed ? 1u : 0u;
     }
 
     Status GetStatus() { return g_channel ? static_cast<Status>(g_channel->status.load()) : Status::Idle; }
