@@ -69,20 +69,25 @@ namespace {
         return lock;
     }
 
-    bool LoadInto(DWORD pid, const std::wstring& dll) {
+    injector::Result LoadInto(DWORD pid, const std::wstring& dll) {
         const UniqueHandle process(OpenProcess(PROCESS_CREATE_THREAD | PROCESS_QUERY_LIMITED_INFORMATION |
                                                    PROCESS_VM_OPERATION | PROCESS_VM_READ | PROCESS_VM_WRITE,
                                                FALSE, pid));
-        if (!process) return false;
+        if (!process)
+            return GetLastError() == ERROR_ACCESS_DENIED ? injector::Result::AccessDenied : injector::Result::Failed;
 
-        BOOL       wow64 = TRUE;
+        BOOL wow64 = FALSE;
+        if (!IsWow64Process(process.Get(), &wow64)) return injector::Result::Failed;
+        if (wow64) return injector::Result::Java32Bit;
+
         const auto loadLibrary =
             reinterpret_cast<LPTHREAD_START_ROUTINE>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "LoadLibraryW"));
         const SIZE_T bytes  = (dll.size() + 1) * sizeof(wchar_t);
         void*        remote = nullptr;
-        bool         ok     = loadLibrary && IsWow64Process(process.Get(), &wow64) && !wow64;
+        bool         ok     = false;
 
-        if (ok) remote = VirtualAllocEx(process.Get(), nullptr, bytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+        if (loadLibrary)
+            remote = VirtualAllocEx(process.Get(), nullptr, bytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
         ok = remote && WriteProcessMemory(process.Get(), remote, dll.c_str(), bytes, nullptr);
 
         bool finished = !ok;
@@ -94,7 +99,7 @@ namespace {
         }
 
         if (remote && finished) VirtualFreeEx(process.Get(), remote, 0, MEM_RELEASE);
-        return ok;
+        return ok ? injector::Result::Loaded : injector::Result::Failed;
     }
 }
 
@@ -119,9 +124,9 @@ namespace injector {
         return static_cast<bool>(marker);
     }
 
-    bool Inject(uint32_t pid, Bytes payload) {
+    Result Inject(uint32_t pid, Bytes payload) {
         if (g_payloadPath.empty()) g_payloadPath = PayloadPath(payload);
         const UniqueHandle lock = g_payloadPath.empty() ? UniqueHandle{} : LockPayload(g_payloadPath, payload);
-        return lock && LoadInto(pid, g_payloadPath);
+        return lock ? LoadInto(pid, g_payloadPath) : Result::Failed;
     }
 }

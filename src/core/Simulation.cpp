@@ -7,7 +7,6 @@ namespace {
     constexpr double kTickMs            = 50.0;
     constexpr double kInvulnerableMs    = 500.0;
     constexpr int    kSimulatedTargetId = 1;
-    constexpr double kSimulationStepMs  = 1.0;
 }
 
 FightSimulator::FightSimulator(double latencyMs) : latencyMs_(latencyMs) {}
@@ -37,35 +36,4 @@ bool FightSimulator::OnClick(double nowMs) {
     vulnerableAtMs_ = tick + kInvulnerableMs;
     pending_.push_back({startMs_ + tick + oneWay});
     return true;
-}
-
-SimulatedFight SimulateFight(const RhythmParams& p, double latencyMs, double knownLatencyMs, double durationMs,
-                             uint32_t seed) {
-    SimulatedFight result;
-    std::mt19937   rng{seed};
-    Rhythm         rhythm;
-    FightSimulator target(latencyMs);
-    CombatView     combat;
-    double         next     = -1.0;
-    bool           gapSpike = false;
-
-    for (double t = 0.0; t <= durationMs; t += kSimulationStepMs) {
-        target.Update(t, combat);
-        rhythm.Observe(p, combat, t, knownLatencyMs, true, rng);
-        if (next < 0.0) {
-            const Beat first = rhythm.Next(p, t, rng);
-            next             = t + first.intervalMs;
-            gapSpike         = first.spike;
-            continue;
-        }
-        next = std::max(t, rhythm.PullForward(next));
-        if (t < next) continue;
-
-        const Beat beat = rhythm.Next(p, t, rng);
-        result.clicks.push_back({t, gapSpike});
-        if (target.OnClick(t)) result.hits.push_back(t);
-        gapSpike = beat.spike;
-        next     = t + beat.intervalMs;
-    }
-    return result;
 }

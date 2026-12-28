@@ -1,8 +1,10 @@
+#include <algorithm>
 #include <cstdio>
 #include <exception>
 #include <filesystem>
 #include <fstream>
 #include <optional>
+#include <random>
 #include <string>
 #include <utility>
 
@@ -25,6 +27,8 @@ namespace {
         "JAAJ1-AwhHb2xkZW4gM3MAlgAUAEYA0gD1ANwFlBGQAQ8AKAC4C9T-HgBGAF8AggCqAAAAAABeAbUEWAIeAFIDoj8FAnxy";
     constexpr char kGoldenCodeV4[] =
         "JAAJ1-BAhHb2xkZW4gNHMAlgAUAEYA0gD1ANwFlBGQAQ8AKAC4CwAAHgBGAF8AggCqAAAAAABeAbUEWAIeAFIDon8FAiRZ";
+    constexpr char kGoldenCodeV5[] =
+        "JAAJ1-BQhHb2xkZW4gNXMAlgA8AF8AAAAAAAAAAAAAAAAAAAAAAAAAHgAAAAAAggCqAAAAAAAAAAAAAAAAAAAA-gCCNQUCSIU";
 
     int g_failures = 0;
 
@@ -61,6 +65,7 @@ namespace {
         profile.settings.spikeMinBoost              = 5.0f;
         profile.settings.spikeMaxBoost              = 7.0f;
         profile.settings.jumpReset                  = true;
+        profile.settings.cpsLimit                   = 15.0f;
         const std::optional<profiles::Profile> back = profilecode::Decode(profilecode::Encode(profile));
         Check(back && back->name == profile.name, "round trip name");
         Check(back && back->settings.leftMinCps == 12.5f && back->settings.rightMaxCps == 25.5f, "round trip values");
@@ -69,6 +74,7 @@ namespace {
         Check(back && back->settings.sprintReset, "round trip sprint reset");
         Check(back && back->settings.spikeMinBoost == 5.0f && back->settings.spikeMaxBoost == 7.0f, "round trip boost");
         Check(back && back->settings.jumpReset, "round trip jump reset");
+        Check(back && back->settings.cpsLimit == 15.0f, "round trip CPS limit");
     }
 
     void BrokenCodesAreRefused() {
@@ -85,6 +91,7 @@ namespace {
         s.leftEnabled         = false;
         s.leftMinCps          = 11.5f;
         s.leftMaxCps          = 15.0f;
+        s.cpsLimit            = 25.0f;
         s.leftSpikes          = true;
         s.spikeMinBoost       = 6.0f;
         s.spikeMaxBoost       = 9.5f;
@@ -118,6 +125,7 @@ namespace {
         const std::optional<profiles::Profile> profile  = profilecode::Decode(kGoldenCodeV2);
         Settings                               expected = EveryValueChanged();
         expected.allowBreakingBlocks                    = true;
+        expected.cpsLimit                               = 30.0f;
         Check(profile && profile->name == "Golden 2", "golden v2 name");
         Check(profile && profile->settings == expected, "golden v2 settings");
     }
@@ -126,6 +134,7 @@ namespace {
         const std::optional<profiles::Profile> profile  = profilecode::Decode(kGoldenCodeV3);
         Settings                               expected = EveryValueChanged();
         expected.allowBreakingBlocks                    = true;
+        expected.cpsLimit                               = 30.0f;
         expected.hitReset                               = true;
         Check(profile && profile->name == "Golden 3", "golden v3 name");
         Check(profile && profile->settings == expected, "golden v3 settings");
@@ -135,9 +144,16 @@ namespace {
         const std::optional<profiles::Profile> profile  = profilecode::Decode(kGoldenCodeV4);
         Settings                               expected = EveryValueChanged();
         expected.allowBreakingBlocks                    = true;
+        expected.cpsLimit                               = 30.0f;
         expected.hitReset                               = true;
         Check(profile && profile->name == "Golden 4", "golden v4 name");
         Check(profile && profile->settings == expected, "golden v4 settings");
+    }
+
+    void GoldenCodeV5StillDecodes() {
+        const std::optional<profiles::Profile> profile = profilecode::Decode(kGoldenCodeV5);
+        Check(profile && profile->name == "Golden 5", "golden v5 name");
+        Check(profile && profile->settings == EveryValueChanged(), "golden v5 settings");
     }
 
     void OldHitSyncKeyFollowsSpikes() {
@@ -189,7 +205,7 @@ namespace {
     }
 
     void RemovingAnotherProfileKeepsLiveSettings() {
-        profiles::Replace({{"A", Settings{}}, {"B", Settings{}}}, 1);
+        profiles::Replace({{"A", Settings{}, {}}, {"B", Settings{}, {}}}, 1);
         Settings live   = state::GetSettings();
         live.leftMinCps = 12.5f;
         state::SetSettings(live);
@@ -199,7 +215,7 @@ namespace {
 
         Settings other;
         other.leftMinCps = 7.0f;
-        profiles::Replace({{"A", other}, {"B", Settings{}}}, 1);
+        profiles::Replace({{"A", other, {}}, {"B", Settings{}, {}}}, 1);
         profiles::Remove(1);
         Check(profiles::ActiveIndex() == 0 && state::GetSettings().leftMinCps == 7.0f,
               "removing the active profile applies the next one");
@@ -232,9 +248,22 @@ namespace {
     }
 
     double HitsPerSecond(const RhythmParams& params, double latencyMs = 100.0, double knownLatencyMs = 100.0) {
-        constexpr double     kDurationMs = 20000.0;
-        const SimulatedFight fight       = SimulateFight(params, latencyMs, knownLatencyMs, kDurationMs, 7919);
-        return static_cast<double>(fight.hits.size()) * 1000.0 / kDurationMs;
+        constexpr double kDurationMs = 20000.0;
+        std::mt19937     rng{7919};
+        Rhythm           rhythm;
+        FightSimulator   target(latencyMs);
+        CombatView       combat;
+        double           next = 0.0;
+        int              hits = 0;
+        for (double t = 0.0; t <= kDurationMs; t += 1.0) {
+            target.Update(t, combat);
+            rhythm.Observe(params, combat, t, knownLatencyMs, true, rng);
+            next = std::max(t, rhythm.PullForward(next));
+            if (t < next) continue;
+            next = t + rhythm.Next(params, t, rng).intervalMs;
+            hits += target.OnClick(t) ? 1 : 0;
+        }
+        return hits * 1000.0 / kDurationMs;
     }
 
     void HitResetLandsEveryReset() {
@@ -272,6 +301,56 @@ namespace {
         interval(3000.0);
         combat.targetId = 8;
         Check(interval(3010.0) == 200.0, "another target closes the window");
+    }
+
+    void NothingGoesAboveTheLimit() {
+        Settings s;
+        s.leftSpikes              = true;
+        s.cpsLimit                = 12.0f;
+        s.leftMaxCps              = 14.0f;
+        const RhythmParams params = ColumnParams(s, true);
+        Check(params.maxCps == 12.0 && params.spikes.maxCps == 12.0, "the limit caps the range and the spikes");
+
+        std::mt19937   rng{7919};
+        Rhythm         rhythm;
+        FightSimulator target(60.0);
+        CombatView     combat;
+        double         last     = -1000.0;
+        double         shortest = 1000.0;
+        double         next     = 0.0;
+        for (double t = 0.0; t <= 20000.0; t += 1.0) {
+            target.Update(t, combat);
+            rhythm.Observe(params, combat, t, 60.0, true, rng);
+            next = std::max(t, rhythm.PullForward(next));
+            if (t < next) continue;
+            next = t + rhythm.Next(params, t, rng).intervalMs;
+            target.OnClick(t);
+            shortest = std::min(shortest, t - last);
+            last     = t;
+        }
+        Check(shortest >= 1000.0 / 12.0, "no click comes faster than the limit");
+    }
+
+    void ServersPickTheirProfile() {
+        Settings other;
+        other.leftMinCps = 7.0f;
+        profiles::Replace({{"A", Settings{}, {}}, {"B", other, {}}}, 0);
+        profiles::SetServer(1, "Play.Example.net:25565");
+        Check(profiles::Server(1) == "play.example.net", "a server address is cleaned");
+        Check(!profiles::ActivateForServer("") && !profiles::ActivateForServer("example.org"),
+              "unknown servers do nothing");
+        Check(profiles::ActivateForServer("play.example.net.") && state::GetSettings().leftMinCps == 7.0f,
+              "joining a server applies its profile");
+        profiles::SetServer(0, "play.example.net");
+        Check(profiles::Server(1).empty(), "a server belongs to one profile");
+        profiles::Replace({}, profiles::kNone);
+    }
+
+    void ConfigWithAByteOrderMarkLoads() {
+        const std::filesystem::path path = std::filesystem::temp_directory_path() / "JAAJTests-bom.ini";
+        std::ofstream(path, std::ios::binary) << "\xEF\xBB\xBF[Left]\nMinCps=12\n";
+        Check(config::Ini(path).Get("Left", "MinCps") == "12", "a UTF-8 mark does not hide the first section");
+        std::filesystem::remove(path);
     }
 
     void SpikesClickAboveTheMax() {
@@ -402,6 +481,7 @@ int main() {
         GoldenCodeV2StillDecodes();
         GoldenCodeV3StillDecodes();
         GoldenCodeV4StillDecodes();
+        GoldenCodeV5StillDecodes();
         OldHitSyncKeyFollowsSpikes();
         SettingsSurviveTheConfig();
         OldSettingsMoveToTheNewOnes();
@@ -409,6 +489,9 @@ int main() {
         LatencyPrefersMeasuredHits();
         HitResetLandsEveryReset();
         HitResetWaitsForTheNextHit();
+        NothingGoesAboveTheLimit();
+        ServersPickTheirProfile();
+        ConfigWithAByteOrderMarkLoads();
         SpikesClickAboveTheMax();
         TapEndsBeforeTheNextHit();
         OldConfigMovesOnce();

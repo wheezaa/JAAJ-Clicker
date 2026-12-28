@@ -3,12 +3,13 @@ cmake_minimum_required(VERSION 3.25)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
 
 if(WIN32)
-    project(JAAJClicker VERSION 4.3.0 LANGUAGES CXX RC)
+    set(JAAJ_LANGUAGES CXX RC)
 elseif(APPLE)
-    project(JAAJClicker VERSION 4.3.0 LANGUAGES C CXX OBJCXX)
+    set(JAAJ_LANGUAGES C CXX OBJCXX)
 else()
-    project(JAAJClicker VERSION 4.3.0 LANGUAGES C CXX)
+    set(JAAJ_LANGUAGES C CXX)
 endif()
+project(JAAJClicker VERSION 4.3.0 LANGUAGES ${JAAJ_LANGUAGES})
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -50,7 +51,6 @@ set(APP_SOURCES
     src/core/Profiles.cpp
     src/core/Rhythm.cpp
     src/core/Simulation.cpp
-    src/core/FightTracker.cpp
     src/core/SprintReset.cpp
     src/core/ProfileCode.cpp
     src/config/Clicks.cpp
@@ -118,7 +118,13 @@ if(WIN32)
         ${PAYLOAD_DIR}
     )
     add_dependencies(JAAJClicker JAAJPayload)
-    target_compile_definitions(JAAJClicker PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+    target_compile_definitions(JAAJClicker PRIVATE
+        WIN32_LEAN_AND_MEAN
+        NOMINMAX
+        JAAJ_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
+        JAAJ_VERSION_MINOR=${PROJECT_VERSION_MINOR}
+        JAAJ_VERSION_PATCH=${PROJECT_VERSION_PATCH}
+    )
     target_compile_options(JAAJClicker PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/utf-8 /W4 /permissive- /guard:cf>)
     target_link_options(JAAJClicker PRIVATE /guard:cf /CETCOMPAT)
     target_link_libraries(JAAJClicker PRIVATE imgui d3d11 dxgi winmm dwmapi winhttp)
@@ -217,6 +223,7 @@ endif()
 add_executable(JAAJClicker
     ${APP_SOURCES}
     src/app/SdlMain.cpp
+    src/platform/SdlSound.cpp
     ${PLATFORM_SOURCE}
     src/core/InjectorPosix.cpp
     src/core/ResourcesEmbedded.cpp

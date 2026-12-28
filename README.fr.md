@@ -22,7 +22,7 @@ Un seul programme, rien à installer, aucun mod, n'importe quel launcher.
 2. Lance JAAJ Clicker :
    - Windows : `JAAJ-Clicker.exe`.
    - Linux : `jaaj-clicker`, après un `chmod +x jaaj-clicker` la première fois.
-   - macOS : dézippe `JAAJ-Clicker-macOS.zip`, puis ouvre `JAAJ Clicker.app`. La première fois, autorise-le dans Réglages Système, Confidentialité et sécurité, sous Accessibilité et Surveillance de l'entrée, puis rouvre-le.
+   - macOS : dézippe `JAAJ-Clicker-macOS.zip`, puis ouvre `JAAJ Clicker.app`. La première fois, autorise-le dans Réglages Système, Confidentialité et sécurité, sous Accessibilité et Surveillance de l'entrée, puis rouvre-le. La version macOS est une bêta : personne ne l'a encore essayée sur un vrai Mac, alors dis-nous comment ça se passe.
 3. Maintiens le clic gauche ou droit en jeu.
 
 Tes réglages s'enregistrent dans `config.ini` : dans `%APPDATA%\JAAJ Clicker\` sur Windows (Paramètres, Ouvrir le dossier t'y emmène), dans `~/.config/jaaj-clicker/` sur Linux, dans `~/Library/Application Support/JAAJ Clicker/` sur macOS.
@@ -39,7 +39,9 @@ Pour taper une valeur exacte, clique sur les gros chiffres au-dessus de la barre
 
 Ces quatre options sont dans les slots en bas de la page Clicker et ont besoin de la connexion au jeu. Survole un slot pour voir ce qu'il fait, clique dessus pour l'allumer ou l'éteindre. Le Hit reset est actif dès le départ, tu actives les autres quand tu veux.
 
-En 1.8, un joueur que tu touches ne peut plus prendre de dégâts pendant 10 ticks, soit 500 ms. Le Hit reset clique à 20 CPS ou plus pile quand ce temps se termine et jusqu'à ton hit suivant, pour que tu tapes en premier. Il fait pareil un instant quand tu prends un hit en visant un joueur : en sprint, chaque clic qui l'atteint réduit le KB que tu viens de prendre. Il dépasse ta plage de CPS, donc coupe-le sur un serveur qui limite les CPS en dessous de 20. Il vise avec ta latence, mesurée sur tes propres hits : rien à régler.
+En 1.8, un joueur que tu touches ne peut plus prendre de dégâts pendant 10 ticks, soit 500 ms. Le Hit reset clique à 20 CPS ou plus pile quand ce temps se termine et jusqu'à ton hit suivant, pour que tu tapes en premier. Il fait pareil un instant quand tu prends un hit en visant un joueur : en sprint, chaque clic qui l'atteint réduit le KB que tu viens de prendre. Il peut dépasser ta plage de CPS, jusqu'à ta Limite de CPS. Il vise avec ta latence, mesurée sur tes propres hits : rien à régler.
+
+Certains serveurs limitent les CPS. Règle la Limite de CPS sous Plus de réglages, dans la carte du clic gauche, et rien sur le clic gauche ne la dépasse, Hit reset et Spikes compris.
 
 Le W-tap relance ton sprint après chaque hit. Le serveur ne compte le KB de ton sprint qu'une fois, donc un deuxième hit dans la même course pousse moins. Le clicker relâche avancer jusqu'à ce que ton sprint soit coupé, te rend la touche dès que le joueur est assez loin, et relance le sprint pour toi. Garde juste avancer maintenu.
 
@@ -53,7 +55,7 @@ Le clicker lit ce que tu tiens en main et l'écran ouvert, grâce à une petite 
 
 Choisis des objets sur une colonne et elle ne clique qu'avec l'un d'eux en main : épées, haches ou main vide à gauche, blocs, canne à pêche ou projectiles à droite. Avec une canne à pêche, le clic droit tourne à 4 CPS : un lancer et un retour toutes les 500 ms. Le clic droit ne part jamais avec un arc, de la nourriture, une potion, un seau ou une ender pearl en main, donc rien n'est gaspillé.
 
-Avec Break blocks (actif dès le départ), viser un bloc maintient le clic, donc tu mines normalement. Inventaire laisse le clic gauche continuer dans les inventaires et les coffres, aux mêmes CPS. Dans le chat et le menu pause, il s'arrête toujours. Le Jitter ajoute de petits mouvements de visée aléatoires pendant les clics. Ces trois-là sont sous Plus de réglages, dans la carte du clic gauche, avec les objets du clic gauche.
+Avec Break blocks (actif dès le départ), viser un bloc maintient le clic, donc tu mines normalement. Inventaire laisse le clic gauche continuer dans les inventaires et les coffres, aux mêmes CPS. Dans le chat et le menu pause, il s'arrête toujours. Le Jitter ajoute de petits mouvements de visée aléatoires pendant les clics. Ces trois-là sont sous Plus de réglages, dans la carte du clic gauche, avec les objets du clic gauche et la Limite de CPS.
 
 ## Arène et profils
 
@@ -61,9 +63,11 @@ Avec Break blocks (actif dès le départ), viser un bloc maintient le clic, donc
   <img src="assets/screenshots/arena-fr.png" alt="La page Arène : une barre par clic et un cœur par hit, à côté des stats de combat" width="560">
 </p>
 
-Maintiens un bouton sur le test de clic pour voir tes clics contre un joueur simulé : une barre par clic, les rafales en blanc, un cœur par hit. Les Stats de combat comptent tes vrais combats dans Minecraft : hits, précision, temps entre deux hits, meilleur combo et latence.
+Maintiens un bouton sur le test de clic pour voir tes clics contre un joueur simulé : une barre par clic, les rafales en blanc, un cœur par hit. Les Stats de combat comptent tes vrais combats dans Minecraft : hits, temps entre deux hits, meilleur combo et latence.
 
-Un profil garde tous tes réglages de clic sous un nom. Change de profil depuis le menu du haut ou avec une touche. Partager te donne un code, et ton pote le colle dans Importer pour avoir les mêmes réglages. Une touche active ou coupe chaque clic, une autre passe au profil suivant. L'appli est en français et en anglais.
+Un profil garde tous tes réglages de clic sous un nom. Change de profil depuis le menu du haut ou avec une touche. Partager te donne un code, et ton pote le colle dans Importer pour avoir les mêmes réglages. Une touche active ou coupe chaque clic, une autre passe au profil suivant. Tu entends un petit son quand elles agissent, et tu peux couper les Sons dans les Paramètres. L'appli est en français et en anglais.
+
+Tu peux aussi lier un profil à un serveur, sur la page Paramètres : rejoins-le, puis utilise le bouton « Lier à un serveur » du profil. Il s'active tout seul quand tu rejoins ce serveur depuis la liste des serveurs ou la connexion directe. Le lien reste sur ton PC, les codes de partage ne le contiennent pas.
 
 ## Questions
 
@@ -71,13 +75,13 @@ Un profil garde tous tes réglages de clic sous un nom. Change de profil depuis 
 Le clicker charge une petite bibliothèque dans le jeu, et certains antivirus n'aiment pas ça.
 
 **Ça n'affiche pas « Jeu connecté ».**
-Le clicker a besoin de Minecraft 1.7.10 ou 1.8.9 avec Java 64 bits. Clique sur l'état du lien, en haut à droite, pour voir ce qui manque. Sur Linux, un launcher installé en Flatpak ou en Snap garde le jeu dans un bac à sable que le clicker ne peut pas atteindre.
+Le clicker a besoin de Minecraft 1.7.10 ou 1.8.9 avec Java 64 bits. Lance Minecraft et son launcher normalement, pas en administrateur. Clique sur l'état du lien, en haut à droite, pour voir ce qui manque. Sur Linux, un launcher installé en Flatpak ou en Snap garde le jeu dans un bac à sable que le clicker ne peut pas atteindre.
 
 **Comment je mets à jour ?**
-Quand une nouvelle version sort, un bouton « Mise à jour » apparaît en haut. Clique dessus, puis sur Mettre à jour : le clicker télécharge la nouvelle version, la vérifie et redémarre tout seul, et tes réglages restent. Relance Minecraft ensuite. Si tu es en 3.0.0 ou avant, télécharge la nouvelle version ici une fois à la main.
+Quand une nouvelle version sort, un bouton « Mise à jour » apparaît en haut. Clique dessus, puis sur Mettre à jour : le clicker télécharge la nouvelle version, la vérifie et redémarre tout seul, et tes réglages restent. Sur Linux et macOS, relance Minecraft ensuite. Si tu es en 3.0.0 ou avant, télécharge la nouvelle version ici une fois à la main.
 
 **Un truc cloche après une mise à jour.**
-Relance Minecraft pour qu'il charge la nouvelle bibliothèque.
+Relance Minecraft.
 
 **Il ne réagit pas sur Linux.**
 Le clicker a besoin d'une session X11, ou de XWayland sous Wayland. Minecraft 1.8.9 passe de toute façon par XWayland.
@@ -86,7 +90,7 @@ Le clicker a besoin d'une session X11, ou de XWayland sous Wayland. Minecraft 1.
 L'appli n'est pas signée par Apple. Dans Réglages Système, Confidentialité et sécurité, clique sur Ouvrir quand même.
 
 **Où je peux l'utiliser ?**
-Partout, à tes risques et périls.
+Sur les serveurs qui autorisent les autoclickers. Vérifie les règles du serveur avant.
 
 <details>
 <summary><b>Le compiler toi-même</b></summary>

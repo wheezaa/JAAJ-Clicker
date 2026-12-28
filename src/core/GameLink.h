@@ -1,5 +1,6 @@
 #pragma once
 #include <optional>
+#include <string>
 
 #include "core/GameLinkChannel.h"
 #include "platform/Platform.h"
@@ -22,9 +23,10 @@ namespace gamelink {
     bool   Start();
     void   Stop();
     Status GetStatus();
-    void   RequestTap(double fromMs, double untilMs, double rangeBlocks);
+    void   RequestTap(double fromMs, double untilMs);
     void   ArmJumpReset(bool armed);
     void   ArmStrikeBack(bool armed);
 
-    std::optional<GameState> LiveState(const platform::GameWindow& minecraft);
+    std::optional<std::string> ServerAddress();
+    std::optional<GameState>   LiveState(const platform::GameWindow& minecraft);
 }

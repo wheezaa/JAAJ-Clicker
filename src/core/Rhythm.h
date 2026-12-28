@@ -15,6 +15,7 @@ struct SpikeConfig {
 struct RhythmParams {
     double      minCps   = 10.0;
     double      maxCps   = 14.0;
+    double      capCps   = limits::kMaxCps;
     bool        hitReset = false;
     SpikeConfig spikes;
 };
@@ -63,4 +64,5 @@ private:
     HurtWatch            hurts_;
     double               lastClickMs_ = -1e9;
     double               burstTopCps_ = 0.0;
+    double               capCps_      = limits::kMaxCps;
 };

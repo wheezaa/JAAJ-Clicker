@@ -45,14 +45,23 @@ namespace {
         state::binding = BindTarget::None;
     }
 
-    void ToggleColumn(bool left) {
-        state::UpdateSettings([left](Settings& s) {
-            bool& column = left ? s.leftEnabled : s.rightEnabled;
-            column       = !column;
-        });
+    void Play(platform::Tone tone) {
+        if (state::sounds) platform::PlayTone(tone);
     }
 
-    void NextProfile() { profiles::ActivateNext(); }
+    void ToggleColumn(bool left) {
+        bool on = false;
+        state::UpdateSettings([&](Settings& s) {
+            bool& column = left ? s.leftEnabled : s.rightEnabled;
+            column       = !column;
+            on           = column;
+        });
+        Play(on ? platform::Tone::On : platform::Tone::Off);
+    }
+
+    void NextProfile() {
+        if (profiles::ActivateNext()) Play(platform::Tone::Profile);
+    }
 
     const char* PunctuationName(int vk) {
         switch (vk) {

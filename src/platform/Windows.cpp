@@ -2,13 +2,17 @@
 
 #include "core/Input.h"
 #include "core/Keys.h"
+#include "platform/Tones.h"
 
 #include <windows.h>
+#include <mmsystem.h>
 #include <shellapi.h>
 #include <winhttp.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
+#include <cstring>
 #include <cwchar>
 #include <fstream>
 #include <iterator>
@@ -16,6 +20,7 @@
 #include <stop_token>
 #include <thread>
 #include <unordered_map>
+#include <vector>
 
 namespace {
     constexpr UINT    kWatchdogPeriodMs  = 1000;
@@ -29,6 +34,41 @@ namespace {
     HHOOK              g_keyboardHook = nullptr;
     std::atomic<DWORD> g_lastHookTick{0};
     std::jthread       g_hookThread;
+
+    struct WavHeader {
+        char     riff[4]    = {'R', 'I', 'F', 'F'};
+        uint32_t riffBytes  = 0;
+        char     wave[4]    = {'W', 'A', 'V', 'E'};
+        char     format[4]  = {'f', 'm', 't', ' '};
+        uint32_t formatSize = 16;
+        uint16_t pcm        = WAVE_FORMAT_PCM;
+        uint16_t channels   = 1;
+        uint32_t rate       = platform::kToneRate;
+        uint32_t byteRate   = platform::kToneRate * sizeof(int16_t);
+        uint16_t blockBytes = sizeof(int16_t);
+        uint16_t bits       = 16;
+        char     data[4]    = {'d', 'a', 't', 'a'};
+        uint32_t dataBytes  = 0;
+    };
+    static_assert(sizeof(WavHeader) == 44);
+
+    std::vector<char> ToneWav(platform::Tone tone) {
+        const std::vector<int16_t> samples = platform::ToneSamples(tone);
+        WavHeader                  header;
+        header.dataBytes = static_cast<uint32_t>(samples.size() * sizeof(int16_t));
+        header.riffBytes = static_cast<uint32_t>(sizeof(header)) - 8 + header.dataBytes;
+        std::vector<char> wav(sizeof(header) + header.dataBytes);
+        std::memcpy(wav.data(), &header, sizeof(header));
+        std::memcpy(wav.data() + sizeof(header), samples.data(), header.dataBytes);
+        return wav;
+    }
+
+    void CALLBACK PlayToneTask(PTP_CALLBACK_INSTANCE, void* tone) {
+        static const std::array kWavs = {ToneWav(platform::Tone::On), ToneWav(platform::Tone::Off),
+                                         ToneWav(platform::Tone::Profile)};
+        PlaySoundW(reinterpret_cast<const wchar_t*>(kWavs[reinterpret_cast<uintptr_t>(tone)].data()), nullptr,
+                   SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
+    }
 
     HWND ToWindow(const platform::GameWindow& game) {
         return reinterpret_cast<HWND>(static_cast<uintptr_t>(game.handle));
@@ -359,6 +399,11 @@ namespace platform {
         if (!g_hookThread.joinable()) return;
         g_hookThread.request_stop();
         g_hookThread.join();
+        PlaySoundW(nullptr, nullptr, 0);
+    }
+
+    void PlayTone(Tone tone) {
+        TrySubmitThreadpoolCallback(PlayToneTask, reinterpret_cast<void*>(static_cast<uintptr_t>(tone)), nullptr);
     }
 
     bool MissingPermissions() { return false; }

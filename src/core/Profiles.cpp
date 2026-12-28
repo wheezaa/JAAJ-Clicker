@@ -1,8 +1,10 @@
 #include "core/Profiles.h"
 
 #include <algorithm>
+#include <cctype>
 #include <mutex>
 #include <string>
+#include <string_view>
 
 #include "config/Ini.h"
 
@@ -47,6 +49,16 @@ namespace {
 }
 
 namespace profiles {
+    std::string CleanAddress(const std::string& address) {
+        constexpr std::string_view kDefaultPort = ":25565";
+        std::string                clean;
+        for (const char c : address)
+            if (c > 0x20 && c <= 0x7E) clean += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        if (clean.ends_with(kDefaultPort)) clean.resize(clean.size() - kDefaultPort.size());
+        while (clean.ends_with('.')) clean.pop_back();
+        return clean;
+    }
+
     std::string CleanName(const std::string& name) {
         std::string clean;
         for (const char c : name)
@@ -82,7 +94,7 @@ namespace profiles {
         if (static_cast<int>(g_profiles.size()) >= kMaxProfiles) return NameError::TooMany;
         if (const NameError error = CheckName(clean, kNone); error != NameError::None) return error;
         StoreLiveSettings();
-        g_profiles.push_back({clean, state::GetSettings()});
+        g_profiles.push_back({clean, state::GetSettings(), {}});
         g_active = static_cast<int>(g_profiles.size()) - 1;
         ++g_revision;
         return NameError::None;
@@ -98,7 +110,7 @@ namespace profiles {
         const std::string     clean = CleanName(name);
         const std::lock_guard lock(g_mutex);
         if (static_cast<int>(g_profiles.size()) >= kMaxProfiles) return kNone;
-        g_profiles.push_back({UniqueNameLocked(clean.empty() ? "Imported" : clean), settings});
+        g_profiles.push_back({UniqueNameLocked(clean.empty() ? "Imported" : clean), settings, {}});
         const int index = static_cast<int>(g_profiles.size()) - 1;
         ++g_revision;
         if (g_active == kNone) SwitchTo(index);
@@ -133,11 +145,37 @@ namespace profiles {
         if (index != g_active && IsValid(index)) SwitchTo(index);
     }
 
-    std::optional<std::string> ActivateNext() {
+    bool ActivateNext() {
         const std::lock_guard lock(g_mutex);
-        if (g_profiles.empty()) return std::nullopt;
+        if (g_profiles.empty()) return false;
         SwitchTo(IsValid(g_active) ? (g_active + 1) % static_cast<int>(g_profiles.size()) : 0);
-        return g_profiles[g_active].name;
+        return true;
+    }
+
+    bool ActivateForServer(const std::string& address) {
+        const std::string     clean = CleanAddress(address);
+        const std::lock_guard lock(g_mutex);
+        const auto found = std::ranges::find_if(g_profiles, [&](const Profile& p) { return p.server == clean; });
+        if (clean.empty() || found == g_profiles.end()) return false;
+        const int index = static_cast<int>(found - g_profiles.begin());
+        if (index == g_active) return false;
+        SwitchTo(index);
+        return true;
+    }
+
+    void SetServer(int index, const std::string& address) {
+        const std::string     clean = CleanAddress(address);
+        const std::lock_guard lock(g_mutex);
+        if (!IsValid(index)) return;
+        for (Profile& p : g_profiles)
+            if (p.server == clean) p.server.clear();
+        g_profiles[index].server = clean;
+        ++g_revision;
+    }
+
+    std::string Server(int index) {
+        const std::lock_guard lock(g_mutex);
+        return IsValid(index) ? g_profiles[index].server : std::string();
     }
 
     void Replace(std::vector<Profile> list, int active) {

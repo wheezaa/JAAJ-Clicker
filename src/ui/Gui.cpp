@@ -66,12 +66,13 @@ namespace {
         Language language     = Language::English;
         uint32_t revision     = 0;
         bool     checkUpdates = true;
+        bool     sounds       = true;
 
         bool operator==(const SavedState&) const = default;
 
         static SavedState Current() {
-            return {state::GetSettings(), state::leftKey,       state::rightKey,    state::profileKey,
-                    state::language,      profiles::Revision(), state::checkUpdates};
+            return {state::GetSettings(), state::leftKey,       state::rightKey,     state::profileKey,
+                    state::language,      profiles::Revision(), state::checkUpdates, state::sounds};
         }
     };
 
@@ -849,6 +850,8 @@ namespace {
         case gamelink::Status::Waiting: return {t.linkWaiting, t.linkWaitingBody, pixels::kDots, theme::kTextSecondary};
         case gamelink::Status::Unsupported:
             return {t.linkUnsupported, t.linkUnsupportedBody, pixels::kWarning, theme::kWarning};
+        case gamelink::Status::AccessDenied: return {t.linkDenied, t.linkDeniedBody, pixels::kCross, theme::kErrorText};
+        case gamelink::Status::Java32Bit:    return {t.linkJava32, t.linkJava32Body, pixels::kWarning, theme::kWarning};
         case gamelink::Status::InjectFailed: return {t.linkFailed, t.linkFailedBody, pixels::kCross, theme::kErrorText};
         default:                             return {t.linkOff, t.linkOffBody, pixels::kCross, theme::kErrorText};
         }
@@ -932,7 +935,7 @@ namespace {
     bool                g_focusImport                              = false;
     bool                g_revealRow                                = false;
 
-    enum class RowMode { Normal, Share, Rename, Delete };
+    enum class RowMode { Normal, Share, Server, Rename, Delete };
 
     RowMode g_rowMode  = RowMode::Normal;
     int     g_rowIndex = -1;
@@ -1243,9 +1246,9 @@ namespace {
         const char* editTitle    = nullptr;
         bool Settings::* enabled = nullptr;
         ValueField       range;
-        uint8_t Settings::*                  mask = nullptr;
-        std::span<const items::CategoryInfo> categories;
-        KeySlot                              key;
+        uint8_t Settings::*              mask = nullptr;
+        std::span<const items::Category> categories;
+        KeySlot                          key;
     };
 
     ColumnView ViewOf(bool left) {
@@ -1302,13 +1305,13 @@ namespace {
                  theme::kText);
     }
 
-    void ChipRow(ImVec2 pos, float width, std::span<const items::CategoryInfo> categories, uint8_t& mask) {
+    void ChipRow(ImVec2 pos, float width, std::span<const items::Category> categories, uint8_t& mask) {
         std::vector<ButtonSpec> chips;
         const float             gap   = S(theme::kChipGap);
         float                   spare = width - gap * static_cast<float>(categories.size() - 1);
         for (size_t i = 0; i < categories.size(); ++i) {
             const bool on = (mask & (1u << i)) != 0;
-            chips.push_back({.label    = strings::ItemLabel(categories[i].category),
+            chips.push_back({.label    = strings::ItemLabel(categories[i]),
                              .look     = on ? Look::Primary : Look::Normal,
                              .icon     = on ? Art(pixels::kCheck) : Art(),
                              .selected = on});
@@ -1331,14 +1334,14 @@ namespace {
         list += name;
     }
 
-    std::string ItemNames(std::span<const items::CategoryInfo> categories, uint8_t mask) {
+    std::string ItemNames(std::span<const items::Category> categories, uint8_t mask) {
         std::string names;
         for (size_t i = 0; i < categories.size(); ++i)
-            if (mask & (1u << i)) Append(names, strings::ItemLabel(categories[i].category));
+            if (mask & (1u << i)) Append(names, strings::ItemLabel(categories[i]));
         return names;
     }
 
-    std::string ItemsLine(std::span<const items::CategoryInfo> categories, uint8_t mask) {
+    std::string ItemsLine(std::span<const items::Category> categories, uint8_t mask) {
         const std::string names = ItemNames(categories, mask);
         char              line[128];
         std::snprintf(line, sizeof(line), T().items, names.empty() ? T().allItems : names.c_str());
@@ -1351,6 +1354,7 @@ namespace {
         if (s.allowBreakingBlocks) Append(names, t.breakBlocks);
         if (s.inventory) Append(names, t.inventory);
         if (s.jitter) Append(names, t.jitter);
+        if (s.cpsLimit < limits::kMaxCps) Append(names, t.cpsLimit);
         if (names.empty()) return t.extrasNone;
         char line[160];
         std::snprintf(line, sizeof(line), t.extrasOn, names.c_str());
@@ -1367,16 +1371,16 @@ namespace {
         ImVec2           at   = pos;
 
         ColumnHead(s, view, at, width);
-        at.y += ToggleSize().y + S(theme::kSpaceM);
+        at.y += ToggleSize().y + S(theme::kSpaceXl);
         const bool   enabled   = s.*view.enabled;
         const Status status    = StatusOf(left, enabled, !linked && mask != 0, live > 0.0f);
         const ImVec2 statusPos = at + V(0.0f, theme::kHugeLine + theme::kSpaceXs);
         const ImVec2 top       = at;
         RangeLine(s, view, at, width, live);
-        at.y = statusPos.y + S(theme::kTextLine + theme::kSpaceM);
+        at.y = statusPos.y + S(theme::kTextLine + theme::kSpaceXl);
         if (CpsBar("##bar", at, width, s.*view.range.lo, s.*view.range.hi, live > 0.0f ? std::round(live) : 0.0f))
             OpenEdit(view.editTitle, s, view.range);
-        at.y += S(theme::kBarHeight + theme::kStackGap);
+        at.y += S(theme::kBarHeight + theme::kSpaceXl);
         PutLine(dl, at, left ? ExtrasLine(s, width) : ItemsLine(view.categories, mask), Type::Small,
                 theme::kTextSecondary);
         at.y += S(theme::kSmallLine + theme::kSpaceS);
@@ -1399,6 +1403,7 @@ namespace {
         bool*                      value   = nullptr;
         bool                       blocked = false;
         std::optional<std::string> amount  = std::nullopt;
+        const char*                tip     = T().clickToType;
     };
 
     bool SwitchRow(ImVec2 pos, float width, const SwitchSpec& spec) {
@@ -1411,16 +1416,19 @@ namespace {
                 spec.blocked ? theme::kWarning : theme::kTextSecondary);
 
         ImGui::PushID(spec.id);
-        const float toggleX = pos.x + width - toggle.x;
-        Toggle("##toggle", ImVec2(toggleX, pos.y + std::round((height - toggle.y) * 0.5f)), spec.value);
+        float right = pos.x + width;
+        if (spec.value) {
+            right -= toggle.x;
+            Toggle("##toggle", ImVec2(right, pos.y + std::round((height - toggle.y) * 0.5f)), spec.value);
+            right -= S(theme::kSpaceM);
+        }
         bool edit = false;
         if (spec.amount) {
             const ButtonSpec amount{.label = *spec.amount};
             edit = Button("##amount",
-                          ImVec2(toggleX - S(theme::kSpaceM) - ButtonWidth(amount),
-                                 pos.y + std::round((height - S(theme::kControl)) * 0.5f)),
+                          ImVec2(right - ButtonWidth(amount), pos.y + std::round((height - S(theme::kControl)) * 0.5f)),
                           amount);
-            Tip(T().clickToType);
+            Tip(spec.tip);
         }
         ImGui::PopID();
         return edit;
@@ -1433,13 +1441,13 @@ namespace {
         if (IconButton("##back", at, pixels::kChevronLeft, t.fewer)) g_moreOpen = false;
         PutText(dl, at + V(theme::kControl + theme::kSpaceM, 0.0f), S(theme::kControl), t.leftSettings, Type::Title,
                 theme::kText);
-        at.y += S(theme::kControl + theme::kSpaceS);
+        at.y += S(theme::kControl + theme::kSpaceXs);
 
         if (!linked && s.leftItemMask != 0)
             Notice(dl, at, width, t.filterBlocks, theme::kWarning);
         else
             PutLine(dl, at, ItemsLine(items::kLeftCategories, s.leftItemMask), Type::Small, theme::kTextSecondary);
-        at.y += S(theme::kSmallLine + theme::kSpaceS);
+        at.y += S(theme::kSmallLine + theme::kSpaceXs);
         ChipRow(at, width, items::kLeftCategories, s.leftItemMask);
         at.y += S(theme::kControl + theme::kSpaceM);
 
@@ -1449,6 +1457,11 @@ namespace {
         at.y += S(theme::kSwitchRow);
         if (SwitchRow(at, width, {"##jitter", t.jitter, t.jitterHint, &s.jitter, false, FormatValue(s.jitterStrength)}))
             OpenEdit(t.editJitter, s, {&Settings::jitterStrength, nullptr, limits::kMinJitter, limits::kMaxJitter});
+        at.y += S(theme::kSwitchRow);
+        if (SwitchRow(at, width,
+                      {"##limit", t.cpsLimit, t.cpsLimitHint, nullptr, false, FormatValue(s.cpsLimit) + " CPS",
+                       t.cpsLimitTip}))
+            OpenEdit(t.cpsLimit, s, {&Settings::cpsLimit, nullptr, limits::kMinLimit, limits::kMaxCps});
     }
 
     std::string SpikesHint(const Settings& s) {
@@ -1630,14 +1643,15 @@ namespace {
 
         ImDrawList* dl = ImGui::GetWindowDrawList();
         Well(dl, a, b, pad.hovered || target != TestTarget::None);
-        const bool        left   = g_testShown == TestTarget::Left;
-        const ImVec2      inset  = V(theme::kSpaceM, theme::kSpaceS);
-        const ClickSeries series = LastBurst(left, GraphSamples(b.x - a.x - inset.x * 2.0f));
+        const bool         left   = g_testShown == TestTarget::Left;
+        const RhythmParams range  = ColumnParams(s, left);
+        const ImVec2       inset  = V(theme::kSpaceM, theme::kSpaceS);
+        const ClickSeries  series = LastBurst(left, GraphSamples(b.x - a.x - inset.x * 2.0f));
         if (series.cps.size() < 2 && target == TestTarget::None)
             EmptyPad(dl, a, b);
         else
-            DrawGraph(dl, a + inset, b - inset, series, left ? s.leftMinCps : s.rightMinCps,
-                      left ? s.leftMaxCps : s.rightMaxCps);
+            DrawGraph(dl, a + inset, b - inset, series, static_cast<float>(range.minCps),
+                      static_cast<float>(range.maxCps));
         return series;
     }
 
@@ -1683,12 +1697,9 @@ namespace {
     std::vector<StatRow> StatRows(const FightStats& f, bool linked) {
         const strings::Text& t    = T();
         const std::string    none = "–";
-        char                 rate[16];
         char                 gap[16];
-        std::snprintf(rate, sizeof(rate), "%.0f%%", 100.0 * f.hits / std::max(f.clicksOnTarget, 1));
         std::snprintf(gap, sizeof(gap), "%.0f ms", f.hitGapTotalMs / std::max(f.hitGaps, 1));
         return {{t.hits, linked ? std::to_string(f.hits) : none},
-                {t.hitRate, linked && f.clicksOnTarget > 0 ? rate : none},
                 {t.betweenHits, linked && f.hitGaps > 0 ? gap : none},
                 {t.bestCombo, linked ? std::to_string(f.bestCombo) : none}};
     }
@@ -1717,6 +1728,7 @@ namespace {
         at.y += linked ? WrapText(dl, at, inner, t.fightStatsIntro, Type::Small, theme::kTextSecondary)
                        : Notice(dl, at, inner, t.statsNoLink, theme::kWarning);
         at.y += S(theme::kSpaceM);
+        const ImVec2 rows = at;
         for (const StatRow& stat : StatRows(stats, linked)) {
             Fill(dl, at, at + ImVec2(inner, g_pixel), theme::kPanel);
             PutText(dl, at, row, stat.label, Type::Body, theme::kText);
@@ -1724,7 +1736,7 @@ namespace {
                     theme::kText);
             at.y += row;
         }
-        if (!linked) Veil(dl, at - ImVec2(0.0f, row * 4.0f), at + ImVec2(inner, 0.0f), theme::kCard);
+        if (!linked) Veil(dl, rows, at + ImVec2(inner, 0.0f), theme::kCard);
         const float buttonY = pos.y + size.y - S(theme::kSpaceL + theme::kControl);
         if (linked) LatencyText(dl, stats, at.x, buttonY - S(theme::kSpaceM), inner);
         if (Button("##reset", ImVec2(at.x, buttonY), {.label = t.reset, .width = inner, .disabled = !linked}))
@@ -1879,7 +1891,7 @@ namespace {
 
     void SharePanel(int index, const std::string& name, ImDrawList* dl, ImVec2& at, float width) {
         const strings::Text& t    = T();
-        const std::string    code = profilecode::Encode({name, ProfileSettings(index)});
+        const std::string    code = profilecode::Encode({name, ProfileSettings(index), {}});
         std::snprintf(g_codeBuffer, sizeof(g_codeBuffer), "%s", code.c_str());
         at.y += Inset(dl, at, width, [&](ImVec2 in, float inner) {
             const ButtonSpec copy{.label = t.copy, .look = Look::Primary};
@@ -1897,6 +1909,31 @@ namespace {
         });
     }
 
+    const char* ServerText(bool bound, bool onServer) {
+        if (bound) return T().serverLinked;
+        return onServer ? T().serverHint : T().serverNone;
+    }
+
+    void ServerPanel(int index, ImDrawList* dl, ImVec2& at, float width) {
+        const strings::Text& t     = T();
+        const bool           bound = !profiles::Server(index).empty();
+        std::string          current;
+        if (gamelink::GetStatus() == gamelink::Status::Active) current = gamelink::ServerAddress().value_or("");
+        Choice choice;
+        at.y += Inset(dl, at, width, [&](ImVec2 in, float inner) {
+            const float textH =
+                WrapText(dl, in, inner, ServerText(bound, !current.empty()), Type::Small, theme::kTextSecondary);
+            const float y = in.y + textH + S(theme::kSpaceS);
+            choice        = DialogButtons(ImVec2(in.x, y), inner, t.cancel,
+                                          {.label    = bound ? t.serverUnlink : t.serverLink,
+                                           .look     = bound ? Look::Normal : Look::Primary,
+                                           .disabled = !bound && current.empty()});
+            return y + S(theme::kControl) - in.y;
+        });
+        if (choice.confirmed) profiles::SetServer(index, bound ? std::string() : current);
+        if (choice.confirmed || choice.cancelled) g_rowMode = RowMode::Normal;
+    }
+
     void SelectRowMode(int index, RowMode mode) {
         const bool alreadyOpen = g_rowIndex == index && g_rowMode == mode;
         g_rowMode              = alreadyOpen ? RowMode::Normal : mode;
@@ -1911,17 +1948,23 @@ namespace {
         if (pick.clicked && !isActive) profiles::Activate(index);
         if (isActive || pick.hovered) Fill(dl, pos, pos + size, pick.hovered ? theme::kRaised : theme::kPanel);
 
-        const float textX = pos.x + IconSize() + S(theme::kSpaceS * 2.0f);
-        float       right = pos.x + size.x - S(theme::kSpaceS);
+        const std::string server = profiles::Server(index);
+        const float       textX  = pos.x + IconSize() + S(theme::kSpaceS * 2.0f);
+        const float       edge   = pos.x + size.x - S(theme::kSpaceS);
+        const float       lines  = S(server.empty() ? theme::kTextLine : theme::kTextLine + theme::kSmallLine);
+        const float       textY  = pos.y + std::round((size.y - lines) * 0.5f);
+        float             right  = edge;
         if (isActive) {
             DrawIcon(dl, pixels::kCheck,
                      ImVec2(pos.x + S(theme::kSpaceS), std::round(pos.y + (size.y - IconSize()) * 0.5f)),
                      theme::kAccent);
             right -= TextWidth(t.active, Type::Small);
-            PutText(dl, ImVec2(right, pos.y), size.y, t.active, Type::Small, theme::kAccentText);
+            PutText(dl, ImVec2(right, textY), S(theme::kTextLine), t.active, Type::Small, theme::kAccentText);
             right -= S(theme::kSpaceS);
         }
-        PutText(dl, ImVec2(textX, pos.y), size.y, FitText(name, right - textX, Type::Body), Type::Body, theme::kText);
+        PutLine(dl, ImVec2(textX, textY), FitText(name, right - textX, Type::Body), Type::Body, theme::kText);
+        PutLine(dl, ImVec2(textX, textY + S(theme::kTextLine)), FitText(server, edge - textX, Type::Small), Type::Small,
+                theme::kTextSecondary);
     }
 
     void NormalRow(int index, const std::string& name, bool isActive, ImDrawList* dl, ImVec2& at, float width) {
@@ -1929,19 +1972,23 @@ namespace {
         const float          step = S(theme::kControl + theme::kSpaceS);
         const float          rowH = S(theme::kProfileRow);
         const float          y    = at.y + std::round((rowH - S(theme::kControl)) * 0.5f);
-        float                x    = at.x + width - step * 3.0f;
+        float                x    = at.x + width - step * 4.0f;
         NameButton(index, name, isActive, at, ImVec2(x - at.x, rowH));
         x += S(theme::kSpaceS);
         if (IconButton("##share", ImVec2(x, y), pixels::kShare, t.share)) SelectRowMode(index, RowMode::Share);
+        x += step;
+        if (IconButton("##server", ImVec2(x, y), pixels::kServer, t.server)) SelectRowMode(index, RowMode::Server);
         x += step;
         if (IconButton("##rename", ImVec2(x, y), pixels::kPencil, t.rename)) StartRename(index);
         x += step;
         if (IconButton("##delete", ImVec2(x, y), pixels::kTrash, t.remove)) SelectRowMode(index, RowMode::Delete);
         at.y += rowH;
-        if (g_rowMode == RowMode::Share && g_rowIndex == index) {
-            at.y += S(theme::kSpaceXs);
+        if (g_rowIndex != index || (g_rowMode != RowMode::Share && g_rowMode != RowMode::Server)) return;
+        at.y += S(theme::kSpaceXs);
+        if (g_rowMode == RowMode::Share)
             SharePanel(index, name, dl, at, width);
-        }
+        else
+            ServerPanel(index, dl, at, width);
     }
 
     void ProfileList(ImVec2 pos, ImVec2 size, const std::vector<std::string>& names) {
@@ -2020,6 +2067,17 @@ namespace {
             ProfileList(at, rest, names);
     }
 
+    void SoundsToggle(ImDrawList* dl, ImVec2 topRight) {
+        const strings::Text& t      = T();
+        const ImVec2         size   = ToggleSize();
+        const ImVec2         toggle = topRight - ImVec2(size.x, 0.0f);
+        const float          labelX = toggle.x - S(theme::kSpaceS) - TextWidth(t.sounds, Type::Body);
+        bool                 on     = state::sounds;
+        PutText(dl, ImVec2(labelX, toggle.y), size.y, t.sounds, Type::Body, theme::kText);
+        Toggle("##sounds", toggle, &on, t.soundsHint);
+        state::sounds = on;
+    }
+
     void KeysCard(ImVec2 pos, ImVec2 size) {
         const strings::Text& t     = T();
         ImDrawList*          dl    = ImGui::GetWindowDrawList();
@@ -2027,6 +2085,7 @@ namespace {
         const float          inner = size.x - S(theme::kSpaceL) * 2.0f;
         const float          row   = S(theme::kKeyRow);
         PutLine(dl, at, t.keys, Type::Title, theme::kText);
+        SoundsToggle(dl, ImVec2(at.x + inner, at.y));
         at.y += S(theme::kTitleLine + theme::kSpaceXs);
         WrapText(dl, at, inner, t.keysIntro, Type::Small, theme::kTextSecondary);
         at.y = pos.y + size.y - S(theme::kSpaceM) - row * 3.0f;
@@ -2253,7 +2312,6 @@ namespace {
         std::snprintf(text, sizeof(text), t.updateCurrent, updater::CurrentVersion());
         y += WrapText(dl, ImVec2(x, y), width, text, Type::Small, theme::kTextSecondary) + gap;
         if (!status.notes.empty()) y += NotesBox(ImVec2(x, y), width, status.notes) + gap;
-        y += WrapText(dl, ImVec2(x, y), width, t.updateMinecraft, Type::Small, theme::kTextSecondary) + gap;
         if (status.phase == updater::Phase::InstallFailed)
             y += Notice(dl, ImVec2(x, y), width, t.updateFailed, theme::kErrorText) + gap;
         UpdateFooter(status, ImVec2(x, y), width);
