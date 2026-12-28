@@ -5,10 +5,11 @@
 #include <string>
 
 namespace gamelink {
-    enum class Status : uint32_t { Idle, Waiting, Active, Unsupported, InjectFailed };
+    enum class Status : uint32_t { Idle, Waiting, Active, Unsupported, InjectFailed, AccessDenied, Java32Bit };
     enum class Tap : uint32_t { None, ReleaseForward };
 
     inline constexpr size_t kRetiredNoticeSize = 128;
+    inline constexpr size_t kServerAddressSize = 128;
 
     struct Channel {
         std::atomic<uint32_t> noHitDelay;
@@ -39,9 +40,12 @@ namespace gamelink {
         std::atomic<uint64_t> tapFromUs;
         std::atomic<uint64_t> tapUntilUs;
         std::atomic<uint32_t> tap;
-        std::atomic<uint32_t> tapRangeMm;
-        std::atomic<uint32_t> jumpResetPermille;
+        std::atomic<uint32_t> retiredTapRange;
+        std::atomic<uint32_t> jumpReset;
         std::atomic<uint32_t> strikeBack;
+
+        std::atomic<uint32_t> serverRevision;
+        std::atomic<char>     serverAddress[kServerAddressSize];
     };
     static_assert(std::atomic<uint32_t>::is_always_lock_free && std::atomic<uint64_t>::is_always_lock_free);
 

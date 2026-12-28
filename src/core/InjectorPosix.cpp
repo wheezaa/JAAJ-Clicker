@@ -253,21 +253,21 @@ namespace injector {
         return fcntl(file.Get(), F_GETLK, &probe) == 0 && probe.l_type != F_UNLCK;
     }
 
-    bool Inject(uint32_t pid, Bytes payload) {
+    Result Inject(uint32_t pid, Bytes payload) {
         const fs::path  dir = platform::CacheDirectory();
         std::error_code error;
-        if (dir.empty()) return false;
+        if (dir.empty()) return Result::Failed;
         if (fs::create_directories(dir, error)) fs::permissions(dir, fs::perms::owner_all, error);
-        if (error) return false;
+        if (error) return Result::Failed;
 
         const fs::path library = PayloadPath(dir, payload);
-        if (!EnsurePayload(library, payload)) return false;
+        if (!EnsurePayload(library, payload)) return Result::Failed;
 
         const uint32_t namespacePid = NamespacePid(pid);
         const fs::path socketPath   = AttachDirectory(pid) / (".java_pid" + std::to_string(namespacePid));
-        if (!StartAttachListener(pid, namespacePid, socketPath)) return false;
+        if (!StartAttachListener(pid, namespacePid, socketPath)) return Result::Failed;
 
         const std::optional<std::string> response = LoadAgent(socketPath, library, LockPath(pid).string());
-        return response && LoadSucceeded(*response);
+        return response && LoadSucceeded(*response) ? Result::Loaded : Result::Failed;
     }
 }

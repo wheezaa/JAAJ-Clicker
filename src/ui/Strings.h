@@ -20,6 +20,10 @@ namespace strings {
         const char* linkUnsupportedBody = "";
         const char* linkFailed          = "";
         const char* linkFailedBody      = "";
+        const char* linkDenied          = "";
+        const char* linkDeniedBody      = "";
+        const char* linkJava32          = "";
+        const char* linkJava32Body      = "";
         const char* linkOff             = "";
         const char* linkOffBody         = "";
         const char* inputFailed         = "";
@@ -42,6 +46,9 @@ namespace strings {
         const char* fewer           = "";
         const char* jitter          = "";
         const char* jitterHint      = "";
+        const char* cpsLimit        = "";
+        const char* cpsLimitHint    = "";
+        const char* cpsLimitTip     = "";
         const char* inventory       = "";
         const char* inventoryHint   = "";
         const char* breakBlocks     = "";
@@ -82,7 +89,6 @@ namespace strings {
         const char* fightStats         = "";
         const char* fightStatsIntro    = "";
         const char* reset              = "";
-        const char* hitRate            = "";
         const char* betweenHits        = "";
         const char* bestCombo          = "";
         const char* statsNoLink        = "";
@@ -107,6 +113,12 @@ namespace strings {
         const char* saveFailed       = "";
         const char* save             = "";
         const char* renameHint       = "";
+        const char* server           = "";
+        const char* serverLink       = "";
+        const char* serverUnlink     = "";
+        const char* serverHint       = "";
+        const char* serverLinked     = "";
+        const char* serverNone       = "";
         const char* nameEmpty        = "";
         const char* nameTaken        = "";
         const char* deleteTitle      = "";
@@ -122,6 +134,8 @@ namespace strings {
         const char* keyProfile       = "";
         const char* noKey            = "";
         const char* keyTaken         = "";
+        const char* sounds           = "";
+        const char* soundsHint       = "";
         const char* language         = "";
         const char* autoSaveHint     = "";
         const char* openFolder       = "";
@@ -129,7 +143,6 @@ namespace strings {
         const char* updateRestart    = "";
         const char* updateTitle      = "";
         const char* updateCurrent    = "";
-        const char* updateMinecraft  = "";
         const char* updateLater      = "";
         const char* updateInstall    = "";
         const char* updateProgress   = "";

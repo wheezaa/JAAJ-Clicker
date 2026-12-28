@@ -2,32 +2,50 @@
 
 #include <algorithm>
 #include <chrono>
-#include <cmath>
 #include <condition_variable>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <stop_token>
+#include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "core/Injector.h"
+#include "core/Profiles.h"
 #include "core/Resources.h"
 #include "core/Timer.h"
 
 namespace {
-    constexpr auto     kPoll           = std::chrono::milliseconds(500);
-    constexpr uint64_t kRetryInjectMs  = 10000;
-    constexpr uint64_t kStateFreshMs   = 250;
-    constexpr uint32_t kAlwaysPermille = 1000;
+    constexpr auto     kPoll          = std::chrono::milliseconds(500);
+    constexpr uint64_t kRetryInjectMs = 10000;
+    constexpr uint64_t kStateFreshMs  = 250;
 
     gamelink::Channel* g_channel = nullptr;
     std::jthread       g_thread;
 
     void SetStatus(gamelink::Status status) { g_channel->status = static_cast<uint32_t>(status); }
 
+    gamelink::Status FailureStatus(injector::Result result) {
+        switch (result) {
+        case injector::Result::AccessDenied: return gamelink::Status::AccessDenied;
+        case injector::Result::Java32Bit:    return gamelink::Status::Java32Bit;
+        default:                             return gamelink::Status::InjectFailed;
+        }
+    }
+
+    void FollowServer(std::string& lastServer) {
+        std::optional<std::string> server = gamelink::ServerAddress();
+        if (!server || *server == lastServer) return;
+        profiles::ActivateForServer(*server);
+        lastServer = std::move(*server);
+    }
+
     void Run(std::stop_token stop) {
         const resources::Bytes       payload = resources::Payload();
         std::map<uint32_t, uint64_t> lastAttempt;
+        std::string                  lastServer;
         std::mutex                   mutex;
         std::condition_variable_any  wake;
         std::unique_lock             lock(mutex);
@@ -35,6 +53,7 @@ namespace {
         while (!wake.wait_for(lock, stop, kPoll, [&stop] { return stop.stop_requested(); })) {
             g_channel->noHitDelay = 1;
             g_channel->heartbeat  = TickMs();
+            FollowServer(lastServer);
 
             const std::vector<uint32_t> pids = platform::GameProcesses();
             std::erase_if(lastAttempt, [&](const auto& entry) {
@@ -52,7 +71,9 @@ namespace {
                     continue;
                 lastAttempt[pid] = now;
 
-                if (payload.empty() || !injector::Inject(pid, payload)) SetStatus(gamelink::Status::InjectFailed);
+                const injector::Result result =
+                    payload.empty() ? injector::Result::Failed : injector::Inject(pid, payload);
+                if (result != injector::Result::Loaded) SetStatus(FailureStatus(result));
                 g_channel->heartbeat = TickMs();
             }
         }
@@ -79,27 +100,26 @@ namespace gamelink {
             g_thread.join();
         }
         if (g_channel) {
-            g_channel->tap               = static_cast<uint32_t>(Tap::None);
-            g_channel->jumpResetPermille = 0;
-            g_channel->strikeBack        = 0;
-            g_channel->noHitDelay        = 0;
-            g_channel->unload            = 1;
-            g_channel                    = nullptr;
+            g_channel->tap        = static_cast<uint32_t>(Tap::None);
+            g_channel->jumpReset  = 0;
+            g_channel->strikeBack = 0;
+            g_channel->noHitDelay = 0;
+            g_channel->unload     = 1;
+            g_channel             = nullptr;
             injector::CloseChannel();
         }
     }
 
-    void RequestTap(double fromMs, double untilMs, double rangeBlocks) {
+    void RequestTap(double fromMs, double untilMs) {
         if (!g_channel) return;
         g_channel->tap        = static_cast<uint32_t>(Tap::None);
         g_channel->tapFromUs  = static_cast<uint64_t>(fromMs * 1000.0);
         g_channel->tapUntilUs = static_cast<uint64_t>(untilMs * 1000.0);
-        g_channel->tapRangeMm = static_cast<uint32_t>(std::lround(std::max(rangeBlocks, 0.0) * 1000.0));
         g_channel->tap        = static_cast<uint32_t>(Tap::ReleaseForward);
     }
 
     void ArmJumpReset(bool armed) {
-        if (g_channel) g_channel->jumpResetPermille = armed ? kAlwaysPermille : 0u;
+        if (g_channel) g_channel->jumpReset = armed ? 1u : 0u;
     }
 
     void ArmStrikeBack(bool armed) {
@@ -107,6 +127,19 @@ namespace gamelink {
     }
 
     Status GetStatus() { return g_channel ? static_cast<Status>(g_channel->status.load()) : Status::Idle; }
+
+    std::optional<std::string> ServerAddress() {
+        if (!g_channel) return std::nullopt;
+        const uint32_t before = g_channel->serverRevision.load(std::memory_order_acquire);
+        std::string    address;
+        for (const std::atomic<char>& c : g_channel->serverAddress) {
+            const char value = c.load(std::memory_order_acquire);
+            if (value == '\0') break;
+            address += value;
+        }
+        const bool stable = before % 2 == 0 && g_channel->serverRevision.load(std::memory_order_acquire) == before;
+        return stable ? std::optional(address) : std::nullopt;
+    }
 
     std::optional<GameState> LiveState(const platform::GameWindow& minecraft) {
         if (!g_channel || !minecraft || minecraft.pid == 0) return std::nullopt;

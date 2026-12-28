@@ -12,6 +12,7 @@ struct Settings {
     bool    leftEnabled         = true;
     float   leftMinCps          = 10.0f;
     float   leftMaxCps          = 14.0f;
+    float   cpsLimit            = 30.0f;
     bool    hitReset            = true;
     bool    leftSpikes          = false;
     float   spikeMinBoost       = 3.0f;
@@ -35,6 +36,7 @@ struct Settings {
 namespace limits {
     constexpr float kMinCps    = 1.0f;
     constexpr float kMaxCps    = 30.0f;
+    constexpr float kMinLimit  = 5.0f;
     constexpr float kMinJitter = 1.0f;
     constexpr float kMaxJitter = 10.0f;
     constexpr float kMinBoost  = 1.0f;
@@ -58,14 +60,13 @@ struct ClickMark {
 };
 
 struct FightStats {
-    int           hits           = 0;
-    int           clicksOnTarget = 0;
-    double        hitGapTotalMs  = 0.0;
-    int           hitGaps        = 0;
-    int           combo          = 0;
-    int           bestCombo      = 0;
-    double        latencyMs      = 0.0;
-    LatencyOrigin latencyOrigin  = LatencyOrigin::Default;
+    int           hits          = 0;
+    double        hitGapTotalMs = 0.0;
+    int           hitGaps       = 0;
+    int           combo         = 0;
+    int           bestCombo     = 0;
+    double        latencyMs     = 0.0;
+    LatencyOrigin latencyOrigin = LatencyOrigin::Default;
 };
 
 namespace state {
@@ -95,4 +96,5 @@ namespace state {
     extern std::atomic<bool>       fightStatsReset;
     extern std::atomic<Language>   language;
     extern std::atomic<bool>       checkUpdates;
+    extern std::atomic<bool>       sounds;
 }

@@ -14,6 +14,8 @@ namespace platform {
         explicit operator bool() const { return handle != 0; }
     };
 
+    enum class Tone { On, Off, Profile };
+
     void Initialize();
 
     GameWindow ForegroundGame();
@@ -28,6 +30,8 @@ namespace platform {
     bool StartInputHooks();
     void StopInputHooks();
     bool MissingPermissions();
+
+    void PlayTone(Tone tone);
 
     std::string CharacterKeyLabel(int vk);
     std::string SystemKeyName(int vk);

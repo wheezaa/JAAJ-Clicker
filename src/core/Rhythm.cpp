@@ -21,7 +21,7 @@ namespace {
         return std::uniform_real_distribution<double>(lo, std::max(lo, hi))(rng);
     }
 
-    double Shortest() { return 1000.0 / limits::kMaxCps; }
+    double Shortest(double capCps) { return 1000.0 / capCps; }
 }
 
 RhythmParams RangeParams(float minCps, float maxCps) {
@@ -34,10 +34,11 @@ RhythmParams RangeParams(float minCps, float maxCps) {
 RhythmParams ColumnParams(const Settings& s, bool left) {
     if (!left) return RangeParams(s.rightMinCps, s.rightMaxCps);
 
-    RhythmParams p = RangeParams(s.leftMinCps, s.leftMaxCps);
+    RhythmParams p = RangeParams(std::min(s.leftMinCps, s.cpsLimit), std::min(s.leftMaxCps, s.cpsLimit));
+    p.capCps       = s.cpsLimit;
     p.hitReset     = s.hitReset;
-    p.spikes       = {s.leftSpikes, std::min<double>(p.maxCps + s.spikeMinBoost, limits::kMaxCps),
-                      std::min<double>(p.maxCps + s.spikeMaxBoost, limits::kMaxCps)};
+    p.spikes       = {s.leftSpikes, std::min(p.maxCps + s.spikeMinBoost, p.capCps),
+                      std::min(p.maxCps + s.spikeMaxBoost, p.capCps)};
     return p;
 }
 
@@ -74,6 +75,7 @@ void Rhythm::Observe(const RhythmParams& p, const CombatView& combat, double now
     const SpikeConfig& c  = p.spikes;
     const double       dt = lastObserveMs_ < 0.0 ? 0.0 : std::clamp(nowMs - lastObserveMs_, 0.0, kMaxObserveStepMs);
     lastObserveMs_        = nowMs;
+    capCps_               = p.capCps;
 
     const CombatEvents events = TrackCombat(combat, nowMs);
     if (!active || (!c.enabled && !p.hitReset)) {
@@ -100,7 +102,7 @@ void Rhythm::Observe(const RhythmParams& p, const CombatView& combat, double now
 double Rhythm::PullForward(double nextMs) const {
     double pulled = nextMs;
     if (syncStartMs_ >= 0.0 && syncStartMs_ > lastClickMs_)
-        pulled = std::min(pulled, std::max(syncStartMs_, lastClickMs_ + Shortest()));
+        pulled = std::min(pulled, std::max(syncStartMs_, lastClickMs_ + Shortest(capCps_)));
     if (burst_ && burst_->startMs > lastClickMs_) {
         const double earliest = lastClickMs_ + 1000.0 / std::max(burstTopCps_, 1.0);
         pulled                = std::min(pulled, std::max(earliest, burst_->startMs));
@@ -117,12 +119,13 @@ Beat Rhythm::Next(const RhythmParams& p, double nowMs, std::mt19937& rng) {
     const bool inSync = syncStartMs_ >= 0.0 && nowMs >= syncStartMs_ - 1.0;
     if (inSync || (burst_ && nowMs <= burst_->endMs)) {
         if (c.enabled) cps = std::max(cps, Uniform(c.minCps, c.maxCps, rng));
-        if (inSync) cps = std::max(cps, kSyncMinCps);
+        if (inSync) cps = std::max(cps, std::min(kSyncMinCps, p.capCps));
         spike = true;
     }
 
-    double interval = std::clamp(1000.0 / cps, Shortest(), 1000.0 / minCps);
-    if (syncStartMs_ > nowMs && syncStartMs_ < nowMs + interval) interval = std::max(syncStartMs_ - nowMs, Shortest());
+    double interval = std::clamp(1000.0 / cps, Shortest(p.capCps), 1000.0 / minCps);
+    if (syncStartMs_ > nowMs && syncStartMs_ < nowMs + interval)
+        interval = std::max(syncStartMs_ - nowMs, Shortest(p.capCps));
     lastClickMs_ = nowMs;
     return {interval, spike};
 }

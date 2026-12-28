@@ -72,7 +72,7 @@ namespace theme {
     inline constexpr float kKeyRow       = 36.0f;
     inline constexpr float kTightRow     = 26.0f;
     inline constexpr float kProfileRow   = 40.0f;
-    inline constexpr float kSwitchRow    = 44.0f;
+    inline constexpr float kSwitchRow    = 42.0f;
     inline constexpr float kChipGap      = 10.0f;
     inline constexpr float kNameWidth    = 130.0f;
     inline constexpr float kRangeWidth   = 170.0f;
@@ -84,13 +84,13 @@ namespace theme {
     inline constexpr float kBarHeight    = 30.0f;
     inline constexpr float kThumbWidth   = 12.0f;
 
-    inline constexpr float kColumnHeight = 288.0f;
+    inline constexpr float kColumnHeight = 304.0f;
     inline constexpr float kSlotWidth    = 110.0f;
     inline constexpr float kSlotHeight   = 114.0f;
     inline constexpr float kHotbarHeight = 142.0f;
     inline constexpr float kTestWidth    = 416.0f;
     inline constexpr float kPadHeight    = 264.0f;
-    inline constexpr float kStatRow      = 44.0f;
+    inline constexpr float kStatRow      = 56.0f;
     inline constexpr float kSideWidth    = 284.0f;
     inline constexpr float kStackGap     = 14.0f;
 

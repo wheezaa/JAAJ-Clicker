@@ -14,11 +14,14 @@
 #include "platform/Platform.h"
 
 namespace {
-    constexpr double kIdlePollMs    = 2.0;
-    constexpr double kSliceMs       = 5.0;
-    constexpr double kResumeGraceMs = 250.0;
-    constexpr double kCpsWindowMs   = 1000.0;
-    constexpr float  kRodCps        = 4.0f;
+    constexpr double kIdlePollMs         = 2.0;
+    constexpr double kSliceMs            = 5.0;
+    constexpr double kResumeGraceMs      = 250.0;
+    constexpr double kCpsWindowMs        = 1000.0;
+    constexpr float  kRodCps             = 4.0f;
+    constexpr float  kGameTicksPerSecond = 20.0f;
+
+    bool IsLimited(const Settings& s) { return s.cpsLimit < limits::kMaxCps; }
 }
 
 void Clicker::Start() {
@@ -61,7 +64,8 @@ std::optional<RhythmParams> Clicker::PlanClicks(const Settings& s, const GameVie
     if (testing) return ColumnParams(s, IsLeft());
     if (!ShouldClick(s, view)) return std::nullopt;
 
-    if (IsLeft() && !view.inGame) return RangeParams(s.leftMinCps, s.leftMaxCps);
+    if (IsLeft() && !view.inGame)
+        return RangeParams(std::min(s.leftMinCps, s.cpsLimit), std::min(s.leftMaxCps, s.cpsLimit));
     if (!IsLeft() && items::IsFishingRod(view.heldItemId)) return RangeParams(kRodCps, kRodCps);
     return ColumnParams(s, IsLeft());
 }
@@ -101,8 +105,10 @@ private:
     void  Idle();
     void  StopClicking();
     void  HoldForBlock(const Frame& frame);
+    void  MarkPhysicalPress();
     void  Resume(const RhythmParams& plan);
     void  Click(const Frame& frame);
+    bool  TooSoon(const Settings& s) const;
 
     const Clicker&                clicker_;
     PreciseTimer                  timer_;
@@ -118,6 +124,8 @@ private:
     bool                          gapSpike_  = false;
     double                        next_      = 0.0;
     double                        stoppedAt_ = -1e9;
+    bool                          released_  = true;
+    double                        pressedAt_ = -1e9;
 };
 
 Clicker::Loop::Frame Clicker::Loop::Observe() {
@@ -146,7 +154,7 @@ Clicker::Loop::Frame Clicker::Loop::Observe() {
         const bool fighting = frame.plan.has_value() && !frame.testing && frame.view.live && frame.view.inGame;
         sprintReset_->Observe(frame.settings, frame.view, fighting, latency);
         gamelink::ArmJumpReset(fighting && frame.settings.jumpReset);
-        gamelink::ArmStrikeBack(fighting && frame.settings.hitReset);
+        gamelink::ArmStrikeBack(fighting && frame.settings.hitReset && frame.settings.cpsLimit >= kGameTicksPerSecond);
     }
     return frame;
 }
@@ -169,6 +177,7 @@ void Clicker::Loop::Tick() {
 
     const double now = NowMs();
     next_            = std::max(now, rhythm_.PullForward(next_));
+    if (TooSoon(frame.settings)) next_ = std::max(next_, pressedAt_ + 1000.0 / frame.settings.cpsLimit);
     if (now < next_) {
         timer_.SleepUntil(std::min(next_, now + kSliceMs));
         return;
@@ -176,8 +185,13 @@ void Clicker::Loop::Tick() {
     Click(frame);
 }
 
+bool Clicker::Loop::TooSoon(const Settings& s) const {
+    return clicker_.IsLeft() && IsLimited(s) && NowMs() < pressedAt_ + 1000.0 / s.cpsLimit;
+}
+
 void Clicker::Loop::Idle() {
     holding_ = false;
+    if (!clicker_.IsHeld()) released_ = true;
     if (clicking_) {
         StopClicking();
         stoppedAt_ = NowMs();
@@ -192,15 +206,23 @@ void Clicker::Loop::StopClicking() {
 
 void Clicker::Loop::HoldForBlock(const Frame& frame) {
     if (clicking_) StopClicking();
-    if (!holding_) {
+    MarkPhysicalPress();
+    if (!holding_ && !TooSoon(frame.settings)) {
         platform::PostClick(frame.game, clicker_.IsLeft(), true);
-        holding_ = true;
+        holding_   = true;
+        pressedAt_ = NowMs();
     }
     stoppedAt_ = NowMs();
     timer_.SleepMs(kIdlePollMs);
 }
 
+void Clicker::Loop::MarkPhysicalPress() {
+    if (released_) pressedAt_ = NowMs();
+    released_ = false;
+}
+
 void Clicker::Loop::Resume(const RhythmParams& plan) {
+    MarkPhysicalPress();
     clicking_        = true;
     const double now = NowMs();
     if (now - stoppedAt_ < kResumeGraceMs) {
@@ -221,6 +243,7 @@ void Clicker::Loop::Click(const Frame& frame) {
     const double hold = beat.intervalMs * Rhythm::HoldRatio(rng_);
     if (!frame.testing) platform::PostClick(frame.game, left, true);
     const double pressedAt = NowMs();
+    pressedAt_             = pressedAt;
     recentClicks_.push_back(pressedAt);
     state::RecordClick(left, {pressedAt, gapSpike_});
     if (simulator_) {

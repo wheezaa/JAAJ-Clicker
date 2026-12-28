@@ -15,9 +15,10 @@
 
 namespace {
     constexpr char    kPrefix[]       = "JAAJ1-";
-    constexpr uint8_t kVersion        = 4;
+    constexpr uint8_t kVersion        = 5;
     constexpr uint8_t kFirstVersion   = 1;
     constexpr uint8_t kHitSyncVersion = 2;
+    constexpr uint8_t kLimitVersion   = 5;
     constexpr float   kFloatScale     = 10.0f;
     constexpr char    kAlphabet[]     = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
@@ -55,6 +56,7 @@ namespace {
         {nullptr, 0.0f, 0.0f},
         {nullptr, 0.0f, 0.0f},
         {nullptr, 0.0f, 0.0f},
+        {&Settings::cpsLimit, kMinLimit, kMaxCps},
     };
 
     constexpr bool Settings::* kBoolFields[] = {
@@ -83,6 +85,7 @@ namespace {
     constexpr int    kStrikeBackBit      = kJumpResetBit + 1;
     constexpr int    kFirstVersionFlags  = (1 << (kHeightBit + 1)) - 1;
     constexpr size_t kFirstVersionFloats = 20;
+    constexpr size_t kBeforeLimitFloats  = 25;
     constexpr size_t kMinTargetSlot      = 4;
     constexpr size_t kMaxTargetSlot      = 5;
 
@@ -189,6 +192,11 @@ namespace {
         return bytes;
     }
 
+    size_t FloatCount(uint8_t version) {
+        if (version == kFirstVersion) return kFirstVersionFloats;
+        return version < kLimitVersion ? kBeforeLimitFloats : std::size(kFloatFields);
+    }
+
     void ApplyFlags(Settings& s, uint16_t flags, uint8_t version, float minTarget, float maxTarget) {
         for (int i = 0; i < kHeightBit; ++i)
             if (kBoolFields[i]) s.*kBoolFields[i] = ((flags >> i) & 1u) != 0;
@@ -244,8 +252,8 @@ namespace profilecode {
         }
         profile.name = profiles::CleanName(profile.name);
 
-        Settings&    s      = profile.settings;
-        const size_t floats = version == kFirstVersion ? kFirstVersionFloats : std::size(kFloatFields);
+        Settings&    s                              = profile.settings;
+        const size_t floats                         = FloatCount(version);
         float        slots[std::size(kFloatFields)] = {};
         for (size_t i = 0; i < floats; ++i) {
             uint16_t raw = 0;

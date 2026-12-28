@@ -41,7 +41,8 @@ namespace {
         for (int i = 0; i < profiles::kMaxProfiles; ++i) {
             const std::string name = profiles::CleanName(Printable(ReadText(ini, ProfileSection(i), "Name")));
             if (name.empty()) break;
-            list.push_back({name, ReadClicks(ini, ProfilePlace(i), defaults)});
+            list.push_back({name, ReadClicks(ini, ProfilePlace(i), defaults),
+                            profiles::CleanAddress(ReadText(ini, ProfileSection(i), "Server"))});
         }
         const int active = ReadInt(ini, "Profiles", "Active", 0, 0, static_cast<int>(list.size())) - 1;
         profiles::Replace(std::move(list), active);
@@ -72,6 +73,7 @@ namespace {
         for (int i = 0; i < profiles::kMaxProfiles; ++i) ini.RemoveSection(ProfileSection(i));
         for (int i = 0; i < static_cast<int>(list.size()); ++i) {
             WriteText(ini, ProfileSection(i), "Name", list[i].name);
+            if (!list[i].server.empty()) WriteText(ini, ProfileSection(i), "Server", list[i].server);
             WriteClicks(ini, ProfilePlace(i), list[i].settings);
         }
     }
@@ -87,6 +89,7 @@ namespace config {
         state::profileKey   = ReadInt(ini, "Profiles", "Key", 0, 0, 0xFE);
         state::language     = ReadLanguage(ini);
         state::checkUpdates = ReadBool(ini, "Interface", "CheckUpdates", true);
+        state::sounds       = ReadBool(ini, "Interface", "Sounds", true);
 
         KeepOldConfig(ini);
         state::SetSettings(config::UpgradeDefaults(ini, kBasePlace, ReadClicks(ini, kBasePlace, Settings{})));
@@ -101,6 +104,7 @@ namespace config {
         WriteInt(ini, "Right", "Key", state::rightKey);
         WriteText(ini, "Interface", "Language", state::language == Language::French ? "fr" : "en");
         WriteInt(ini, "Interface", "CheckUpdates", state::checkUpdates ? 1 : 0);
+        WriteInt(ini, "Interface", "Sounds", state::sounds ? 1 : 0);
         WriteClicks(ini, kBasePlace, s);
 
         SaveProfiles(ini);

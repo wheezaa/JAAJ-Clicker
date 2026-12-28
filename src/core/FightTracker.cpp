@@ -97,8 +97,6 @@ void FightTracker::Observe(const CombatView& combat, double nowMs) {
 
 void FightTracker::OnClick(const CombatView& combat, double nowMs) {
     if (!combat.onPlayer) return;
-    ++stats_.clicksOnTarget;
     lastClickOnTargetMs_ = nowMs;
     if (freshClickMs_ < 0.0 && nowMs - lastTargetHurtMs_ > kFreshTargetMs) freshClickMs_ = nowMs;
-    Publish();
 }

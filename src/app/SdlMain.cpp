@@ -89,8 +89,14 @@ namespace {
     }
 
     float ContentScale() {
-        const float scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
-        return scale > 0.0f ? scale : 1.0f;
+        const SDL_DisplayID display = SDL_GetPrimaryDisplay();
+        const float         content = SDL_GetDisplayContentScale(display);
+        const float         scale   = content > 0.0f ? content : 1.0f;
+        SDL_Rect            usable{};
+        if (!SDL_GetDisplayUsableBounds(display, &usable)) return scale;
+        const float fit =
+            std::min(static_cast<float>(usable.w) / kClientWidth, static_cast<float>(usable.h) / kClientHeight);
+        return fit < scale ? std::floor(fit * 4.0f) / 4.0f : scale;
     }
 
     void RequestClose() {

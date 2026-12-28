@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <random>
 #include <string>
 
 #include "core/Timer.h"
@@ -19,20 +18,21 @@ namespace {
     constexpr jint     kLocalFrameSize       = 64;
     constexpr uint64_t kPlayerInfoRetryMs    = 1000;
     constexpr jint     kMouseKeyOffset       = 100;
-    constexpr double   kMillimetersPerBlock  = 1000.0;
+    constexpr double   kTapRangeBlocks       = 2.8;
+    constexpr uint64_t kServerPollMs         = 1000;
     constexpr double   kMicrosecondsPerMs    = 1000.0;
     constexpr double   kJumpHoldMs           = 75.0;
-    constexpr double   kJumpAimMemoryMs      = 300.0;
+    constexpr double   kJumpAimMemoryMs      = 1000.0;
     constexpr double   kJumpResetRangeBlocks = 4.5;
     constexpr double   kTapStartLimitMs      = 300.0;
     constexpr double   kLongestStopMs        = 150.0;
     constexpr int      kStoppedPolls         = 2;
     constexpr double   kHurtPauseMs          = 150.0;
     constexpr double   kSprintHoldMs         = 1000.0;
+    constexpr double   kSprintReturnMs       = 100.0;
     constexpr double   kKnockbackWaitMs      = 200.0;
     constexpr double   kKnockbackMinMotionY  = 0.05;
     constexpr double   kStrikeBackMs         = 350.0;
-    constexpr uint32_t kPermille             = 1000;
     constexpr char     kGameThreadName[]     = "Client thread";
 
     struct GameNames {
@@ -72,6 +72,9 @@ namespace {
         const char* sprintKey;
         const char* attackKey;
         const char* keyPressTime;
+        const char* serverClass;
+        const char* serverGetter;
+        const char* serverAddress;
     };
 
     constexpr GameNames kKnownNames[] = {
@@ -110,7 +113,10 @@ namespace {
          "field_70181_x",
          "field_151444_V",
          "field_74312_F",
-         "field_151474_i"},
+         "field_151474_i",
+         "net.minecraft.client.multiplayer.ServerData",
+         "func_147104_D",
+         "field_78845_b"},
         {"net.minecraft.client.Minecraft",
          "net.minecraft.client.gui.inventory.GuiContainer",
          "theMinecraft",
@@ -146,9 +152,15 @@ namespace {
          "motionY",
          "keyBindSprint",
          "keyBindAttack",
-         "pressTime"},
-        {"ave", "ayl", "S", "ag", "h", "m", "s", "bi", "c",  "a", "d", "b",  "a", "d",  "wn", "au", "c",  "bet",
-         "bdc", "a",   "b", "c",  "t", "Y", "h", "g",  "pk", "s", "u", "ac", "C", "aw", "w",  "ae", "ai", "i"},
+         "pressTime",
+         "net.minecraft.client.multiplayer.ServerData",
+         "getCurrentServerData",
+         "serverIP"},
+        {"ave", "ayl", "S",  "ag", "h",   "m",   "s", "bi", "c",  "a", "d",   "b", "a",
+         "d",   "wn",  "au", "c",  "bet", "bdc", "a", "b",  "c",  "t", "Y",   "h", "g",
+         "pk",  "s",   "u",  "ac", "C",   "aw",  "w", "ae", "ai", "i", "bde", "D", "b"},
+        {"bao", "bex", "M", "U", "h", "n", "t",  "bm", "c", "a", "e", "b",  "a", "g",  "yz", "ax", "c",   "blg", "", "",
+         "",    "",    "u", "U", "h", "g", "sa", "s",  "u", "Y", "D", "ao", "w", "af", "ad", "i",  "bjn", "E",   "b"},
     };
 
     bool Failed(JNIEnv* env) {
@@ -228,7 +240,7 @@ namespace {
         void SetStatus(gamelink::Status status) { channel_.status = static_cast<uint32_t>(status); }
 
         bool ShouldUnload() const {
-            return channel_.unload || TickMs() - channel_.heartbeat > gamelink::kHeartbeatTimeoutMs;
+            return channel_.unload || TickMs() > channel_.heartbeat + gamelink::kHeartbeatTimeoutMs;
         }
 
         void Poll() {
@@ -236,9 +248,12 @@ namespace {
                 Failed(env_);
                 return;
             }
+            SetStatus(gamelink::Status::Active);
             if (channel_.noHitDelay) ClearMissDelay();
-            inGame_ = payload::OwnsForeground(channel_) && PublishGameState();
-            if (!keys_.pressed && (channel_.tap != 0 || channel_.jumpResetPermille != 0 || channel_.strikeBack != 0))
+            const bool foreground = payload::OwnsForeground(channel_);
+            if (!foreground) serverPublished_ = false;
+            inGame_ = foreground && PublishGameState();
+            if (!keys_.pressed && (channel_.tap != 0 || channel_.jumpReset != 0 || channel_.strikeBack != 0))
                 ResolveKeys();
             if (keys_.pressed) {
                 if (inGame_)
@@ -281,6 +296,7 @@ namespace {
             }
             aimingAtPlayer_ = aimedPlayer != nullptr;
             TrackCombat(player, aimedPlayer);
+            PublishServer();
 
             channel_.gamePid         = payload::ProcessId();
             channel_.inMenu          = inMenu ? 1u : 0u;
@@ -341,6 +357,31 @@ namespace {
             return env_->GetIntField(info, responseTime_);
         }
 
+        void PublishServer() {
+            if (!serverGetter_ || TickMs() < nextServerPoll_) return;
+            nextServerPoll_ = TickMs() + kServerPollMs;
+            std::string address;
+            if (jobject server = env_->CallObjectMethod(minecraft_, serverGetter_); !Failed(env_) && server)
+                address = ReadString(static_cast<jstring>(env_->GetObjectField(server, serverAddress_)));
+            if (address.size() >= gamelink::kServerAddressSize) address.clear();
+            if (serverPublished_ && address == server_) return;
+
+            channel_.serverRevision.fetch_or(1, std::memory_order_acq_rel);
+            for (size_t i = 0; i <= address.size(); ++i)
+                channel_.serverAddress[i].store(i < address.size() ? address[i] : '\0', std::memory_order_release);
+            channel_.serverRevision.fetch_add(1, std::memory_order_acq_rel);
+            server_          = address;
+            serverPublished_ = true;
+        }
+
+        std::string ReadString(jstring text) {
+            const char* utf = text ? env_->GetStringUTFChars(text, nullptr) : nullptr;
+            if (!utf) return {};
+            std::string value = utf;
+            env_->ReleaseStringUTFChars(text, utf);
+            return value;
+        }
+
         void DriveKeys(double now) {
             jobject player = env_->GetObjectField(minecraft_, player_);
             if (!player) {
@@ -374,9 +415,7 @@ namespace {
                 }
             }
             if (channel_.strikeBack != 0) strikeUntilMs_ = now + kStrikeBackMs;
-            const uint32_t permille = channel_.jumpResetPermille;
-            if (permille != 0 && std::uniform_int_distribution<uint32_t>(0, kPermille - 1)(rng_) < permille)
-                jumpArmedUntilMs_ = now + kKnockbackWaitMs;
+            if (channel_.jumpReset != 0) jumpArmedUntilMs_ = now + kKnockbackWaitMs;
         }
 
         void UpdateTap(jobject player, double now) {
@@ -397,7 +436,6 @@ namespace {
             takenTapFromUs_ = from;
             tapFromMs_      = static_cast<double>(from) / kMicrosecondsPerMs;
             tapUntilMs_     = static_cast<double>(channel_.tapUntilUs) / kMicrosecondsPerMs;
-            tapRangeMm_     = channel_.tapRangeMm;
             tapPhase_       = TapPhase::Waiting;
         }
 
@@ -420,7 +458,8 @@ namespace {
 
         void EndTap(double now) {
             RestoreKey(keys_.forward);
-            tapPhase_ = TapPhase::Idle;
+            tapPhase_     = TapPhase::Idle;
+            tapEndedAtMs_ = now;
             if (sprintHoldUntilMs_ > 0.0 || env_->GetBooleanField(keys_.sprint, keys_.pressed) == JNI_FALSE)
                 sprintHoldUntilMs_ = now + kSprintHoldMs;
         }
@@ -445,9 +484,8 @@ namespace {
         }
 
         bool TargetTooClose() {
-            if (tapRangeMm_ == 0) return true;
             const double distance = TargetDistance();
-            return distance >= 0.0 && distance < static_cast<double>(tapRangeMm_) / kMillimetersPerBlock;
+            return distance >= 0.0 && distance < kTapRangeBlocks;
         }
 
         double TargetDistance() {
@@ -542,8 +580,12 @@ namespace {
             if (!onGround_ || !isSprinting_ || now - targetSeenAt_ > kJumpAimMemoryMs) return false;
             const double distance = TargetDistance();
             if (distance < 0.0 || distance > kJumpResetRangeBlocks) return false;
-            return env_->GetBooleanField(player, onGround_) == JNI_TRUE && IsSprinting(player) &&
-                   !PhysicallyDown(keys_.jump);
+            return env_->GetBooleanField(player, onGround_) == JNI_TRUE &&
+                   (IsSprinting(player) || SprintReturns(now)) && !PhysicallyDown(keys_.jump);
+        }
+
+        bool SprintReturns(double now) {
+            return now - tapEndedAtMs_ < kSprintReturnMs && PhysicallyDown(keys_.forward);
         }
 
         void EndJumpReset() {
@@ -733,10 +775,25 @@ namespace {
             if (!posX || !posZ) return;
             posX_        = posX;
             posZ_        = posZ;
+            entityId_.id = FindField(entity, names.entityId);
             onGround_    = FindField(entity, names.onGround);
             motionY_     = FindField(entity, names.motionY);
             isSprinting_ = env_->GetMethodID(entity, names.isSprinting, "()Z");
             if (Failed(env_)) isSprinting_ = nullptr;
+        }
+
+        void ResolveServer(jobject loader, jclass gameClass, const GameNames& names) {
+            jclass server = LoadGameClass(loader, names.serverClass);
+            if (!server) return;
+            jmethodID getter = env_->GetMethodID(gameClass, names.serverGetter, GetterOf(names.serverClass).c_str());
+            if (Failed(env_) || !getter) return;
+            serverAddress_ = FindField(server, names.serverAddress);
+            if (serverAddress_) serverGetter_ = getter;
+        }
+
+        static std::string GetterOf(std::string type) {
+            std::ranges::replace(type, '.', '/');
+            return "()L" + type + ";";
         }
 
         void ResolvePing(jobject loader, const GameNames& names) {
@@ -747,10 +804,8 @@ namespace {
             jfieldID responseTime = FindField(info, names.responseTime);
             if (!field || !responseTime) return;
 
-            std::string type = names.playerInfoClass;
-            std::ranges::replace(type, '.', '/');
-            const std::string signature = "()L" + type + ";";
-            jmethodID         getter    = env_->GetMethodID(clientPlayer, names.playerInfoGetter, signature.c_str());
+            jmethodID getter =
+                env_->GetMethodID(clientPlayer, names.playerInfoGetter, GetterOf(names.playerInfoClass).c_str());
             if (Failed(env_)) getter = nullptr;
 
             clientPlayerClass_ = static_cast<jclass>(env_->NewGlobalRef(clientPlayer));
@@ -794,6 +849,7 @@ namespace {
                     playerClass_ = static_cast<jclass>(env_->NewGlobalRef(playerClass));
                 ResolvePing(loader, names);
                 ResolvePositions(loader, names);
+                ResolveServer(loader, gameClass, names);
                 return Resolve::Found;
             }
             return Resolve::Unsupported;
@@ -818,13 +874,18 @@ namespace {
         jfieldID           responseTime_         = nullptr;
         jmethodID          playerInfoGetter_     = nullptr;
         uint64_t           nextPlayerInfoCall_   = 0;
-        jobject            minecraft_            = nullptr;
-        const GameNames*   names_                = nullptr;
-        jfieldID           missDelay_            = nullptr;
-        jfieldID           player_               = nullptr;
-        jfieldID           screen_               = nullptr;
-        jfieldID           mouseOver_            = nullptr;
-        jobject            loader_               = nullptr;
+        jmethodID          serverGetter_         = nullptr;
+        jfieldID           serverAddress_        = nullptr;
+        uint64_t           nextServerPoll_       = 0;
+        bool               serverPublished_      = false;
+        std::string        server_;
+        jobject            minecraft_ = nullptr;
+        const GameNames*   names_     = nullptr;
+        jfieldID           missDelay_ = nullptr;
+        jfieldID           player_    = nullptr;
+        jfieldID           screen_    = nullptr;
+        jfieldID           mouseOver_ = nullptr;
+        jobject            loader_    = nullptr;
         Keys               keys_;
         jfieldID           posX_        = nullptr;
         jfieldID           posZ_        = nullptr;
@@ -832,7 +893,6 @@ namespace {
         jfieldID           motionY_     = nullptr;
         jmethodID          isSprinting_ = nullptr;
         double             jumpUntilMs_ = 0.0;
-        std::mt19937       rng_{std::random_device{}()};
         LazyField          jumpKey_;
         LazyField          gameSettings_;
         LazyField          forwardKey_;
@@ -843,8 +903,8 @@ namespace {
         uint64_t           takenTapFromUs_    = 0;
         double             tapFromMs_         = 0.0;
         double             tapUntilMs_        = 0.0;
-        uint32_t           tapRangeMm_        = 0;
         double             tapStartedAtMs_    = 0.0;
+        double             tapEndedAtMs_      = -1e9;
         int                stoppedPolls_      = 0;
         double             sprintHoldUntilMs_ = 0.0;
         double             selfHurtAtMs_      = -1e9;

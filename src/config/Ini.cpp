@@ -7,6 +7,8 @@
 #include <utility>
 
 namespace {
+    constexpr std::string_view kUtf8Mark = "\xEF\xBB\xBF";
+
     std::string_view Trim(std::string_view text) {
         const size_t first = text.find_first_not_of(" \t\r");
         if (first == std::string_view::npos) return {};
@@ -26,7 +28,9 @@ namespace config {
         std::ifstream file(path_, std::ios::binary);
         Section*      current = nullptr;
         for (std::string raw; std::getline(file, raw);) {
-            const std::string_view line = Trim(raw);
+            std::string_view line = raw;
+            if (line.starts_with(kUtf8Mark)) line.remove_prefix(kUtf8Mark.size());
+            line = Trim(line);
             if (line.empty() || line.front() == ';' || line.front() == '#') continue;
             if (line.front() == '[') {
                 const size_t close = line.find(']');

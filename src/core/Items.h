@@ -8,22 +8,16 @@
 namespace items {
     enum class Category : int { Blocks, FishingRod, Projectiles, Swords, Axes, EmptyHand };
 
-    struct CategoryInfo {
-        Category    category;
-        const char* label;
-        const char* description;
+    inline constexpr Category kLeftCategories[] = {
+        Category::Swords,
+        Category::Axes,
+        Category::EmptyHand,
     };
 
-    inline constexpr CategoryInfo kLeftCategories[] = {
-        {Category::Swords, "Swords", "All swords"},
-        {Category::Axes, "Axes", "All axes"},
-        {Category::EmptyHand, "Hand", "Empty hand"},
-    };
-
-    inline constexpr CategoryInfo kRightCategories[] = {
-        {Category::Blocks, "Blocks", "All placeable blocks"},
-        {Category::FishingRod, "Rod", "Fishing rod"},
-        {Category::Projectiles, "Projectiles", "Snowballs and eggs"},
+    inline constexpr Category kRightCategories[] = {
+        Category::Blocks,
+        Category::FishingRod,
+        Category::Projectiles,
     };
 
     inline constexpr int kEmptyHandId    = 0;
@@ -88,15 +82,15 @@ namespace items {
 
     inline bool IsFishingRod(int itemId) { return itemId == kFishingRodId; }
 
-    constexpr int MaskLimit(std::span<const CategoryInfo> categories) {
+    constexpr int MaskLimit(std::span<const Category> categories) {
         return (1 << static_cast<int>(categories.size())) - 1;
     }
 
-    inline bool Allows(std::span<const CategoryInfo> categories, uint8_t mask, int itemId) {
+    inline bool Allows(std::span<const Category> categories, uint8_t mask, int itemId) {
         const auto category = Categorize(itemId);
         if (!category) return false;
         for (size_t i = 0; i < categories.size(); ++i)
-            if (categories[i].category == *category) return ((mask >> i) & 1) != 0;
+            if (categories[i] == *category) return ((mask >> i) & 1) != 0;
         return false;
     }
 }

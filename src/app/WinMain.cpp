@@ -5,6 +5,7 @@
 #include <windowsx.h>
 #include <wrl/client.h>
 
+#include <algorithm>
 #include <cmath>
 
 #include "imgui.h"
@@ -43,10 +44,10 @@ namespace {
     UINT                           g_resizeH  = 0;
     bool                           g_occluded = false;
 
-    void CreateRenderTarget() {
+    bool CreateRenderTarget() {
         ComPtr<ID3D11Texture2D> back;
-        if (SUCCEEDED(g_swapChain->GetBuffer(0, IID_PPV_ARGS(back.GetAddressOf()))))
-            g_device->CreateRenderTargetView(back.Get(), nullptr, g_rtv.ReleaseAndGetAddressOf());
+        return SUCCEEDED(g_swapChain->GetBuffer(0, IID_PPV_ARGS(back.GetAddressOf()))) &&
+               SUCCEEDED(g_device->CreateRenderTargetView(back.Get(), nullptr, g_rtv.ReleaseAndGetAddressOf()));
     }
 
     void CleanupRenderTarget() { g_rtv.Reset(); }
@@ -72,8 +73,7 @@ namespace {
         HRESULT hr = create(D3D_DRIVER_TYPE_HARDWARE);
         if (hr == DXGI_ERROR_UNSUPPORTED) hr = create(D3D_DRIVER_TYPE_WARP);
         if (FAILED(hr)) return false;
-        CreateRenderTarget();
-        return true;
+        return CreateRenderTarget();
     }
 
     void RequestClose() { PostMessageW(g_window, WM_CLOSE, 0, 0); }
@@ -85,6 +85,19 @@ namespace {
         g_swapChain.Reset();
         g_context.Reset();
         g_device.Reset();
+    }
+
+    void DropDevice() {
+        ImGui_ImplDX11_Shutdown();
+        CleanupDevice();
+        g_occluded = false;
+    }
+
+    void RestoreDevice() {
+        if (CreateDevice(g_window))
+            ImGui_ImplDX11_Init(g_device.Get(), g_context.Get());
+        else
+            CleanupDevice();
     }
 
     LRESULT WINAPI WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -109,6 +122,9 @@ namespace {
         case WM_SYSCOMMAND:
             if ((wp & 0xFFF0) == SC_KEYMENU) return 0;
             break;
+        case WM_ENDSESSION:
+            if (wp) config::Save();
+            return 0;
         case WM_DESTROY: PostQuitMessage(0); return 0;
         default:         break;
         }
@@ -142,6 +158,29 @@ namespace {
         }
     }
 
+    float FittingScale(HMONITOR monitor) {
+        const float dpiScale = ImGui_ImplWin32_GetDpiScaleForMonitor(monitor);
+        MONITORINFO info{};
+        info.cbSize = sizeof(info);
+        if (!GetMonitorInfoW(monitor, &info)) return dpiScale;
+        const RECT& work = info.rcWork;
+        const float fit  = std::min(static_cast<float>(work.right - work.left) / kClientWidth,
+                                    static_cast<float>(work.bottom - work.top) / kClientHeight);
+        return fit < dpiScale ? std::floor(fit * 4.0f) / 4.0f : dpiScale;
+    }
+
+    void MoveIntoWorkArea(HWND hwnd) {
+        MONITORINFO info{};
+        info.cbSize = sizeof(info);
+        RECT window{};
+        if (!GetWindowRect(hwnd, &window) || !GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &info))
+            return;
+        const RECT& work = info.rcWork;
+        const LONG  x    = std::max(work.left, std::min(window.left, work.right - (window.right - window.left)));
+        const LONG  y    = std::max(work.top, std::min(window.top, work.bottom - (window.bottom - window.top)));
+        SetWindowPos(hwnd, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+
     HWND CreateMainWindow(HINSTANCE inst, float scale) {
         WNDCLASSEXW wc{};
         wc.cbSize        = sizeof(wc);
@@ -162,6 +201,7 @@ namespace {
         g_window  = hwnd;
         StyleFrame(hwnd);
         SetClientSize(hwnd, clientW, clientH);
+        MoveIntoWorkArea(hwnd);
         return hwnd;
     }
 
@@ -179,10 +219,9 @@ namespace {
     }
 
     void ShutdownInterface() {
-        ImGui_ImplDX11_Shutdown();
+        if (g_device) DropDevice();
         ImGui_ImplWin32_Shutdown();
         ImGui::DestroyContext();
-        CleanupDevice();
     }
 
     bool PumpMessages() {
@@ -196,16 +235,16 @@ namespace {
         return !quit;
     }
 
-    void ResizeIfRequested() {
-        if (!g_resizeW || !g_resizeH) return;
+    bool ResizeIfRequested() {
+        if (!g_resizeW || !g_resizeH) return true;
         CleanupRenderTarget();
-        g_swapChain->ResizeBuffers(0, g_resizeW, g_resizeH, DXGI_FORMAT_UNKNOWN, 0);
-        g_resizeW = 0;
-        g_resizeH = 0;
-        CreateRenderTarget();
+        const HRESULT hr = g_swapChain->ResizeBuffers(0, g_resizeW, g_resizeH, DXGI_FORMAT_UNKNOWN, 0);
+        g_resizeW        = 0;
+        g_resizeH        = 0;
+        return SUCCEEDED(hr) && CreateRenderTarget();
     }
 
-    void RenderFrame() {
+    bool RenderFrame() {
         const ImVec4 bg       = theme::kPage;
         const float  clear[4] = {bg.x, bg.y, bg.z, bg.w};
 
@@ -221,17 +260,22 @@ namespace {
 
         const HRESULT hr = g_swapChain->Present(1, 0);
         g_occluded       = (hr == DXGI_STATUS_OCCLUDED);
+        return SUCCEEDED(hr);
     }
 
     void RunMessageLoop() {
         while (PumpMessages()) {
+            if (!g_device) {
+                Sleep(500);
+                RestoreDevice();
+                continue;
+            }
             if (g_occluded && g_swapChain->Present(0, DXGI_PRESENT_TEST) == DXGI_STATUS_OCCLUDED) {
                 Sleep(50);
                 continue;
             }
             g_occluded = false;
-            ResizeIfRequested();
-            RenderFrame();
+            if (!ResizeIfRequested() || !RenderFrame()) DropDevice();
         }
     }
 
@@ -241,9 +285,8 @@ namespace {
         config::Load();
 
         ImGui_ImplWin32_EnableDpiAwareness();
-        const float scale =
-            ImGui_ImplWin32_GetDpiScaleForMonitor(MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY));
-        HWND hwnd = CreateMainWindow(inst, scale);
+        const float scale = FittingScale(MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY));
+        HWND        hwnd  = CreateMainWindow(inst, scale);
         if (!CreateDevice(hwnd)) {
             MessageBoxW(hwnd, L"Failed to initialize Direct3D 11.", kWindowTitle, MB_ICONERROR);
             CleanupDevice();

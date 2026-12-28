@@ -104,6 +104,7 @@ namespace config {
         s.leftMinCps  = ReadFloat(ini, leftSection, lp + "MinCps", d.leftMinCps, kMinCps, kMaxCps);
         s.leftMaxCps  = ReadFloat(ini, leftSection, lp + "MaxCps", d.leftMaxCps, kMinCps, kMaxCps);
         SortRange(s.leftMinCps, s.leftMaxCps);
+        s.cpsLimit = ReadFloat(ini, leftSection, lp + "CpsLimit", d.cpsLimit, kMinLimit, kMaxCps);
         ReadSpikes(ini, leftSection, lp, d, s);
         s.hitReset       = ReadHitReset(ini, at, d, s.leftSpikes);
         s.jitter         = ReadBool(ini, leftSection, lp + "Jitter", d.jitter);
@@ -141,6 +142,7 @@ namespace config {
         WriteInt(ini, leftSection, lp + "Enabled", s.leftEnabled);
         WriteFloat(ini, leftSection, lp + "MinCps", s.leftMinCps);
         WriteFloat(ini, leftSection, lp + "MaxCps", s.leftMaxCps);
+        WriteFloat(ini, leftSection, lp + "CpsLimit", s.cpsLimit);
         WriteInt(ini, leftSection, lp + "Spikes", s.leftSpikes);
         WriteFloat(ini, leftSection, lp + "SpikeMinBoost", s.spikeMinBoost);
         WriteFloat(ini, leftSection, lp + "SpikeMaxBoost", s.spikeMaxBoost);

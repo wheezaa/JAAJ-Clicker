@@ -33,6 +33,7 @@ namespace state {
     std::atomic<bool>       fightStatsReset{false};
     std::atomic<Language>   language{Language::English};
     std::atomic<bool>       checkUpdates{true};
+    std::atomic<bool>       sounds{true};
 
     Settings GetSettings() {
         const std::lock_guard lock(g_mutex);
