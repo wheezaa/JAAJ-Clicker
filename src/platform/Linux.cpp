@@ -371,6 +371,15 @@ namespace {
         return game;
     }
 
+    std::optional<unsigned int> PointerMask(Display* display) {
+        Window       root  = None;
+        Window       child = None;
+        int          rootX = 0, rootY = 0, x = 0, y = 0;
+        unsigned int mask = 0;
+        if (!XQueryPointer(display, Root(display), &root, &child, &rootX, &rootY, &x, &y, &mask)) return std::nullopt;
+        return mask;
+    }
+
     bool ButtonsSwapped(Display* display) {
         thread_local bool     swapped   = false;
         thread_local uint64_t checkedAt = 0;
@@ -703,12 +712,13 @@ namespace platform {
     bool PhysicalButtonDown(bool left) {
         Display* display = ThreadDisplay();
         if (!display || ButtonsSwapped(display)) return true;
-        Window       root  = None;
-        Window       child = None;
-        int          rootX = 0, rootY = 0, x = 0, y = 0;
-        unsigned int mask = 0;
-        if (!XQueryPointer(display, Root(display), &root, &child, &rootX, &rootY, &x, &y, &mask)) return true;
-        return (mask & (left ? Button1Mask : Button3Mask)) != 0;
+        const std::optional<unsigned int> mask = PointerMask(display);
+        return !mask || (*mask & (left ? Button1Mask : Button3Mask)) != 0;
+    }
+
+    bool ShiftDown() {
+        Display* display = ThreadDisplay();
+        return display && (PointerMask(display).value_or(0) & ShiftMask) != 0;
     }
 
     void MoveCursorBy(int dx, int dy) {

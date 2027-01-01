@@ -359,6 +359,8 @@ namespace platform {
         return (GetAsyncKeyState(left ? VK_LBUTTON : VK_RBUTTON) & 0x8000) != 0;
     }
 
+    bool ShiftDown() { return (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0; }
+
     void MoveCursorBy(int dx, int dy) {
         INPUT in{};
         in.type       = INPUT_MOUSE;

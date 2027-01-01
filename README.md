@@ -55,7 +55,7 @@ The clicker reads what you hold and which screen is open, through a small librar
 
 Pick items on a column and it only clicks with one of them in hand: swords, axes or empty hand on the left, blocks, fishing rod or projectiles on the right. With a fishing rod, right click runs at 4 CPS: one cast and one pull every 500 ms. Right click never fires with a bow, food, a potion, a bucket or an ender pearl in hand, so nothing gets wasted.
 
-With Break blocks on (it is from the start), aiming at a block holds the click, so you mine normally. Inventory keeps left click going in inventories and chests, at the same CPS. In the chat and the pause menu, it always stops. Jitter adds small random aim moves while you click. These three are under More settings, in the left click card, with the left click items and the CPS limit.
+With Break blocks on (it is from the start), aiming at a block holds the click, so you mine normally. With Inventory on, hold Shift and left click in an inventory or a chest to move items at the same CPS. Without Shift, a click there stays a normal click. In the chat and the pause menu, the clicker always stops. Jitter adds small random aim moves while you click. These three are under More settings, in the left click card, with the left click items and the CPS limit.
 
 ## Arena and profiles
 

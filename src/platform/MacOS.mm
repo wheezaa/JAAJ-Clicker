@@ -537,6 +537,10 @@ namespace platform {
                                         left ? kCGMouseButtonLeft : kCGMouseButtonRight);
     }
 
+    bool ShiftDown() {
+        return (CGEventSourceFlagsState(kCGEventSourceStateHIDSystemState) & kCGEventFlagMaskShift) != 0;
+    }
+
     void MoveCursorBy(int dx, int dy) {
         const CGPoint from = CursorLocation();
         const CGPoint to   = CGPointMake(from.x + dx, from.y + dy);

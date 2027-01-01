@@ -34,6 +34,7 @@ namespace {
     constexpr double   kKnockbackMinMotionY  = 0.05;
     constexpr double   kStrikeBackMs         = 350.0;
     constexpr char     kGameThreadName[]     = "Client thread";
+    constexpr char     kOlderMcpStackItem[]  = "theItem";
 
     struct GameNames {
         const char* minecraftClass;
@@ -617,6 +618,7 @@ namespace {
             if (!stack) return gamelink::kEmptyHand;
 
             jobject item = ReadObject(stack, stackItem_, names_->stackItem);
+            if (!item) item = ReadObject(stack, olderStackItem_, kOlderMcpStackItem);
             if (!item || !ResolvedItemIdMethod(item)) return gamelink::kUnknownItem;
             const jint id = env_->CallStaticIntMethod(itemClass_, itemIdMethod_, item);
             return Failed(env_) ? gamelink::kUnknownItem : id;
@@ -916,6 +918,7 @@ namespace {
         LazyField          currentItem_;
         LazyField          mainInventory_;
         LazyField          stackItem_;
+        LazyField          olderStackItem_;
         LazyField          hitType_;
         LazyField          entityHit_;
         LazyField          hurtTime_;
