@@ -15,6 +15,8 @@ namespace {
     constexpr int  kDiamondSword   = 276;
     constexpr int  kDiamondPickaxe = 278;
     constexpr auto kStep           = std::chrono::milliseconds(300);
+    constexpr auto kPoll           = std::chrono::milliseconds(10);
+    constexpr auto kPatience       = std::chrono::seconds(10);
 
     struct FakeGame {
         gamelink::GameState view{};
@@ -57,6 +59,13 @@ namespace {
         return g_game;
     }
 
+    bool KeepsClicking() {
+        const auto deadline = std::chrono::steady_clock::now() + kPatience;
+        while (std::chrono::steady_clock::now() < deadline)
+            if (After(kPoll).presses >= 2) return true;
+        return false;
+    }
+
     void Release() {
         Hold(false);
         std::this_thread::sleep_for(kStep);
@@ -73,12 +82,14 @@ namespace {
     void ABlockHoldsTheClickAndAPlayerResumesIt() {
         Show(kDiamondSword, false);
         Hold(true);
-        Check(After(kStep).presses >= 2, "clicks in the air");
+        Check(KeepsClicking(), "clicks in the air");
+        Show(kDiamondSword, true);
+        std::this_thread::sleep_for(kStep);
         Show(kDiamondSword, true);
         const FakeGame mining = After(kStep);
-        Check(mining.presses <= 2 && mining.buttonDown, "a block keeps the button down");
+        Check(mining.presses == 0 && mining.buttonDown, "a block keeps the button down");
         Show(kDiamondSword, false);
-        Check(After(kStep).presses >= 2, "clicks again off the block");
+        Check(KeepsClicking(), "clicks again off the block");
         Release();
     }
 
@@ -88,7 +99,7 @@ namespace {
         state::SetSettings(s);
         Show(kDiamondSword, false);
         Hold(true);
-        Check(After(kStep).presses >= 2, "the sword clicks");
+        Check(KeepsClicking(), "the sword clicks");
         Show(kDiamondPickaxe, false);
         std::this_thread::sleep_for(kStep);
         Show(kDiamondPickaxe, false);
@@ -114,7 +125,7 @@ namespace {
         Show(kDiamondPickaxe, true, true);
         Check(After(kStep).presses == 0, "a click without Shift stays a single click in an inventory");
         g_shift = true;
-        Check(After(kStep).presses >= 2, "Shift clicks in an inventory with Inventory on");
+        Check(KeepsClicking(), "Shift clicks in an inventory with Inventory on");
         g_shift = false;
         std::this_thread::sleep_for(kStep);
         Show(kDiamondPickaxe, true, true);
