@@ -22,6 +22,7 @@ namespace platform {
     bool       CursorLooksInGame(const GameWindow& game);
     void       PostClick(const GameWindow& game, bool left, bool down);
     bool       PhysicalButtonDown(bool left);
+    bool       ShiftDown();
     void       MoveCursorBy(int dx, int dy);
     void       PrioritizeCurrentThread();
 

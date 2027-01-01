@@ -48,7 +48,7 @@ bool Clicker::ShouldClick(const Settings& s, const GameView& view) const {
 
     if (IsLeft()) {
         if (!s.leftEnabled) return false;
-        if (!view.inGame) return s.inventory && view.inContainer;
+        if (!view.inGame) return s.inventory && view.inContainer && platform::ShiftDown();
         return s.leftItemMask == 0 || items::Allows(items::kLeftCategories, s.leftItemMask, view.heldItemId);
     }
 
@@ -57,7 +57,7 @@ bool Clicker::ShouldClick(const Settings& s, const GameView& view) const {
 }
 
 bool Clicker::HoldsForBlock(const Settings& s, const GameView& view) const {
-    return IsLeft() && s.allowBreakingBlocks && view.lookingAtBlock;
+    return IsLeft() && s.leftEnabled && s.allowBreakingBlocks && view.lookingAtBlock && IsHeld();
 }
 
 std::optional<RhythmParams> Clicker::PlanClicks(const Settings& s, const GameView& view, bool testing) const {
@@ -105,7 +105,7 @@ private:
     void  Idle();
     void  StopClicking();
     void  HoldForBlock(const Frame& frame);
-    void  MarkPhysicalPress();
+    void  TrackPhysicalPress(bool inGame);
     void  Resume(const RhythmParams& plan);
     void  Click(const Frame& frame);
     bool  TooSoon(const Settings& s) const;
@@ -120,7 +120,7 @@ private:
     std::optional<FightSimulator> simulator_;
     std::deque<double>            recentClicks_;
     bool                          clicking_  = false;
-    bool                          holding_   = false;
+    bool                          gameDown_  = false;
     bool                          gapSpike_  = false;
     double                        next_      = 0.0;
     double                        stoppedAt_ = -1e9;
@@ -161,15 +161,15 @@ Clicker::Loop::Frame Clicker::Loop::Observe() {
 
 void Clicker::Loop::Tick() {
     const Frame frame = Observe();
-    if (!frame.plan) {
-        Idle();
-        return;
-    }
+    TrackPhysicalPress(frame.view.inGame);
     if (!frame.testing && clicker_.HoldsForBlock(frame.settings, frame.view)) {
         HoldForBlock(frame);
         return;
     }
-    holding_ = false;
+    if (!frame.plan) {
+        Idle();
+        return;
+    }
     if (!clicking_) {
         Resume(*frame.plan);
         return;
@@ -190,8 +190,6 @@ bool Clicker::Loop::TooSoon(const Settings& s) const {
 }
 
 void Clicker::Loop::Idle() {
-    holding_ = false;
-    if (!clicker_.IsHeld()) released_ = true;
     if (clicking_) {
         StopClicking();
         stoppedAt_ = NowMs();
@@ -206,23 +204,26 @@ void Clicker::Loop::StopClicking() {
 
 void Clicker::Loop::HoldForBlock(const Frame& frame) {
     if (clicking_) StopClicking();
-    MarkPhysicalPress();
-    if (!holding_ && !TooSoon(frame.settings)) {
+    if (!gameDown_ && !TooSoon(frame.settings)) {
         platform::PostClick(frame.game, clicker_.IsLeft(), true);
-        holding_   = true;
+        gameDown_  = true;
         pressedAt_ = NowMs();
     }
     stoppedAt_ = NowMs();
     timer_.SleepMs(kIdlePollMs);
 }
 
-void Clicker::Loop::MarkPhysicalPress() {
-    if (released_) pressedAt_ = NowMs();
-    released_ = false;
+void Clicker::Loop::TrackPhysicalPress(bool inGame) {
+    const bool held = clicker_.IsHeld();
+    if (held && released_) {
+        pressedAt_ = NowMs();
+        gameDown_  = true;
+    }
+    released_ = !held;
+    if (!inGame) gameDown_ = false;
 }
 
 void Clicker::Loop::Resume(const RhythmParams& plan) {
-    MarkPhysicalPress();
     clicking_        = true;
     const double now = NowMs();
     if (now - stoppedAt_ < kResumeGraceMs) {
@@ -254,7 +255,8 @@ void Clicker::Loop::Click(const Frame& frame) {
     gapSpike_ = beat.spike;
     timer_.SleepUntil(next_ + hold);
     if (!frame.testing) platform::PostClick(frame.game, left, false);
-    next_ = std::max(next_ + beat.intervalMs, NowMs());
+    gameDown_ = false;
+    next_     = std::max(next_ + beat.intervalMs, NowMs());
 }
 
 void Clicker::Run(const std::stop_token& stop) {

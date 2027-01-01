@@ -9,7 +9,7 @@ elseif(APPLE)
 else()
     set(JAAJ_LANGUAGES C CXX)
 endif()
-project(JAAJClicker VERSION 4.4.0 LANGUAGES ${JAAJ_LANGUAGES})
+project(JAAJClicker VERSION 4.4.1 LANGUAGES ${JAAJ_LANGUAGES})
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -75,14 +75,32 @@ add_executable(JAAJTests
     src/core/Rhythm.cpp
     src/core/Simulation.cpp
 )
-target_include_directories(JAAJTests PRIVATE ${CMAKE_SOURCE_DIR}/src)
-if(MSVC)
-    target_compile_definitions(JAAJTests PRIVATE NOMINMAX)
-    target_compile_options(JAAJTests PRIVATE /utf-8 /W4 /permissive-)
-else()
-    target_compile_options(JAAJTests PRIVATE -Wall -Wextra)
-endif()
-add_test(NAME JAAJTests COMMAND JAAJTests)
+
+add_executable(JAAJClickerTests
+    tests/ClickerTests.cpp
+    src/core/Clicker.cpp
+    src/core/FightTracker.cpp
+    src/core/Jitter.cpp
+    src/core/Rhythm.cpp
+    src/core/Simulation.cpp
+    src/core/SprintReset.cpp
+    src/core/State.cpp
+    src/core/Target.cpp
+)
+set(THREADS_PREFER_PTHREAD_FLAG ON)
+find_package(Threads REQUIRED)
+target_link_libraries(JAAJClickerTests PRIVATE Threads::Threads)
+
+foreach(suite JAAJTests JAAJClickerTests)
+    target_include_directories(${suite} PRIVATE ${CMAKE_SOURCE_DIR}/src)
+    if(MSVC)
+        target_compile_definitions(${suite} PRIVATE NOMINMAX)
+        target_compile_options(${suite} PRIVATE /utf-8 /W4 /permissive-)
+    else()
+        target_compile_options(${suite} PRIVATE -Wall -Wextra)
+    endif()
+    add_test(NAME ${suite} COMMAND ${suite})
+endforeach()
 
 if(WIN32)
     add_library(imgui STATIC
@@ -134,9 +152,6 @@ if(WIN32)
 endif()
 
 option(JAAJ_BUNDLE_SDL "Build SDL3 from source and link it statically" ${APPLE})
-
-set(THREADS_PREFER_PTHREAD_FLAG ON)
-find_package(Threads REQUIRED)
 
 if(NOT JAAJ_BUNDLE_SDL)
     find_package(SDL3 CONFIG QUIET)

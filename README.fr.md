@@ -55,7 +55,7 @@ Le clicker lit ce que tu tiens en main et l'écran ouvert, grâce à une petite 
 
 Choisis des objets sur une colonne et elle ne clique qu'avec l'un d'eux en main : épées, haches ou main vide à gauche, blocs, canne à pêche ou projectiles à droite. Avec une canne à pêche, le clic droit tourne à 4 CPS : un lancer et un retour toutes les 500 ms. Le clic droit ne part jamais avec un arc, de la nourriture, une potion, un seau ou une ender pearl en main, donc rien n'est gaspillé.
 
-Avec Break blocks (actif dès le départ), viser un bloc maintient le clic, donc tu mines normalement. Inventaire laisse le clic gauche continuer dans les inventaires et les coffres, aux mêmes CPS. Dans le chat et le menu pause, il s'arrête toujours. Le Jitter ajoute de petits mouvements de visée aléatoires pendant les clics. Ces trois-là sont sous Plus de réglages, dans la carte du clic gauche, avec les objets du clic gauche et la Limite de CPS.
+Avec Break blocks (actif dès le départ), viser un bloc maintient le clic, donc tu mines normalement. Avec Inventaire, garde Shift et le clic gauche dans un inventaire ou un coffre pour déplacer les objets aux mêmes CPS. Sans Shift, un clic y reste un clic normal. Dans le chat et le menu pause, le clicker s'arrête toujours. Le Jitter ajoute de petits mouvements de visée aléatoires pendant les clics. Ces trois-là sont sous Plus de réglages, dans la carte du clic gauche, avec les objets du clic gauche et la Limite de CPS.
 
 ## Arène et profils
 
